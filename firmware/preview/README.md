@@ -12,6 +12,8 @@ On the home screen, Babb makes quick, small left/right yaw turns using horizonta
 
 The current digital captures are in `../../captures/` (`babb-screen-1.png`, `babb-screen-2.png`, and `babb-bonjour.png`).
 
+The exact binaries from the last successful device flash are preserved in [`artifacts/`](artifacts/README.md). Build intermediates remain excluded.
+
 Once the experimental journal has been created, export it without replacing an existing file:
 
 ```sh
