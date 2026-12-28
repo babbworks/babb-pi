@@ -1,0 +1,20 @@
+--- stream_kernel/kernel.py
++++ stream_kernel/kernel.py
+@@ -2345,7 +2345,7 @@
+             return Verdict.refuse(706, "reason-relation vocabulary "
+                                        "serves/refines/replaces/contests/watches",
+                                   str(d["reason_relation"]))
+-        if d["suspension_mode"] not in ("consuming", "holding"):
++        if d["suspension_mode"] not in ("consuming", "holding", "suspend-while-consuming", "suspend-while-holding"):
+             return Verdict.refuse(706, "suspension mode declared")
+         deadline = d["horizon_deadline"]
+         if not isinstance(deadline, ExplicitOpen) and \
+@@ -2546,7 +2546,7 @@
+             return None
+         b = board
+         if act.kind == "resume":
+-            if b.suspension_mode == "consuming" and \
++            if b.suspension_mode in ("consuming", "suspend-while-consuming") and \
+                     _is_int(b.horizon_deadline) and b.clock > b.horizon_deadline:
+                 return Verdict.refuse(706, "consuming suspension: horizon expired")
+             return None

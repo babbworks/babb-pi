@@ -1,8 +1,9 @@
 # babbs — Babb Personal Intelligence
 
-**Status:** active brainstorm. Nothing in this repo is decided, approved, or built.
-Everything here is a running capture of an exploratory dialogue between the owner
-and an assistant, consolidated 2026-12-06 so the trail survives context loss.
+**Status:** active design archive with an owner-authorized experimental LilyGO
+preview under `firmware/preview/`. The preview does not make the broader Babb
+design production-ready or claim STREAM / GEN Spec 2 conformance. Confirmed
+owner decisions are recorded separately from open proposals.
 
 ---
 
@@ -77,7 +78,8 @@ Start here if you are picking this up cold:
 ## What is deliberately not in this repo
 
 - No specs or protocol artifacts. Those live in `stream` and `ZAKO`.
-- No implementation code. The brainstorm gate is closed until a design is approved.
+- No production implementation. `firmware/preview/` is an experimental device
+  prototype, not an approved product or protocol implementation.
 - No pitch/marketing copy. Audience is the owner and the next agent.
 
 ## How to keep this healthy
