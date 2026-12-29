@@ -29,7 +29,11 @@ Stub+mark pair = 32 + 68 = 100 bytes; capacity accounting in code
 Scan from offset 0 validating magic, version, type, payload length,
 prev_chain, CRC. First failure stops recovery: everything after is
 torn tail, reported (`torn_bytes`), never trusted. Recovery returns
-to last good record; appends resume from there with correct chain.
+to last good record. On the byte-array backend appends resume from
+there; on raw NOR flash torn bytes are never overwritten and
+appends resume at the next erase-sector boundary, recognised at
+recovery only via a chain-valid record at that boundary
+(`docs/06-device-journal-backend.md`).
 
 ## Versioning / migration
 Version byte per record. Readers accept v1..v2, refuse unknown

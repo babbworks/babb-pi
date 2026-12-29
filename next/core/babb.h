@@ -73,6 +73,13 @@ typedef struct {
 } babb_core;
 
 void babb_init(babb_core *c, uint32_t boot_id, babb_storage storage);
+/* Boot recovery: append a recovered journal mark WITHOUT writing
+ * storage. Advances next_seq/next_instance past it. Returns -1
+ * when the in-RAM mark table is full (export/archive first).
+ * Caller must also raise next_seq past any gap-stub seq the
+ * journal reports (journal max_seq), so gap identities are
+ * never reused. */
+int babb_replay_mark(babb_core *c, const babb_mark *m);
 /* Coordinator clock for rate limiting; monotonic, never moves back. */
 void babb_set_now(babb_core *c, uint64_t now_ms);
 /* Submit intention; 0 ok, -1 loud refusal (queue full / journal full /

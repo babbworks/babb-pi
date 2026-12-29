@@ -1,5 +1,6 @@
 /* Host file storage impl behind core interface, stub-first (D-32).
- * Device impl is NVS in firmware/src/storage_nvs.cpp, same contract.
+ * Device impl is the raw-partition flash journal
+ * (port/flash_journal.*, firmware/src/storage_flash.cpp).
  * Record format owner-deferred: this framing is provisional. */
 #ifndef STORAGE_FILE_H
 #define STORAGE_FILE_H

@@ -13,6 +13,26 @@
 #define BJ_STUB_PAYLOAD 12 /* tick u64 + boot u32 */
 #define BJ_MARK_PAYLOAD 48 /* v2: v1 44 + instance2 u32 at [44..47] */
 #define BJ_MARK_PAYLOAD_V1 44
+#define BJ_STUB_REC (BJ_HDR+BJ_STUB_PAYLOAD+4)  /* 32 */
+#define BJ_MARK_REC (BJ_HDR+BJ_MARK_PAYLOAD+4)  /* 68 */
+/* Shared record codec: byte-array journal and streaming flash
+ * backend (port/flash_journal.*) must never diverge on format.
+ * Encode returns record length, 0 if cap too small. Decode returns
+ * 0 only for a complete record whose prev_chain and CRC validate;
+ * -1 for torn/corrupt/foreign/unknown-version bytes. mark may be
+ * NULL when only type/seq/chain are wanted (stub records). */
+size_t bj_encode_stub(uint8_t *buf, size_t cap, uint32_t seq,
+                      uint64_t tick, uint32_t boot, uint32_t prev_chain,
+                      uint32_t *out_chain);
+size_t bj_encode_mark(uint8_t *buf, size_t cap, const babb_mark *m,
+                      uint32_t prev_chain, uint32_t *out_chain);
+int bj_decode_record(const uint8_t *buf, size_t avail,
+                     uint32_t prev_chain, uint8_t *out_type,
+                     uint32_t *out_seq, babb_mark *out_mark,
+                     size_t *out_len, uint32_t *out_chain);
+/* One JSONL line for a mark; bytes written or -1. Shared by the
+ * byte-array and streaming-flash exporters. */
+int bj_format_mark_jsonl(const babb_mark *m, char *buf, unsigned cap);
 typedef struct {
     uint8_t *buf; size_t cap; size_t len; /* used bytes */
     uint32_t chain;        /* chain value of last good record */

@@ -40,12 +40,15 @@ static int mark_eq(const babb_mark *a, const babb_mark *b) {
            a->provided_min == b->provided_min &&
            strcmp(a->assoc, b->assoc) == 0;
 }
-/* Fold recovered marks as a fresh core would after reboot. */
+/* Fold recovered marks with eval in the marks' own boot
+ * coordinate (scenario boot 42): recovery fold must equal the
+ * committed-prefix fold. Cross-boot eval invents nothing; that
+ * is proved separately in test_flash_journal.c. */
 static void fold_recovered(babb_mark *marks, unsigned n, uint64_t eval,
                            babb_totals *out) {
     static babb_core c; babb_storage none; unsigned i;
     memset(&none, 0, sizeof none);
-    babb_init(&c, 99, none);
+    babb_init(&c, 42, none);
     for (i = 0; i < n; i++) c.marks[c.n_marks++] = marks[i];
     babb_fold(&c, eval, out);
 }

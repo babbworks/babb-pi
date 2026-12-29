@@ -13,4 +13,9 @@ No repo created/pushed yet; Morgen watches for pushes (D-33).
 6. pio run -e t-qt-pro -t upload --upload-port <port>
 7. Smoke: home/today framing, 8 gestures, REST regular vs BREAK,
    PAUSE suspend/resume, lap; capture screen; OBS/REL register rows.
-8. Preview journal untouched (NVS namespace babbnext).
+8. Preview journal untouched: partitions.csv keeps stock nvs offset;
+   journal lives in raw `babbjrn` partition (former spiffs region).
+   Verify preview used stock partition table before first flash.
+9. After upload, serial STATUS should print JOURNAL ok=1; EXPORT
+   streams JSONL + EXPORT-END line; FORMAT-JOURNAL CONFIRM erases
+   journal partition only (clean start). Docs/06 has the design.

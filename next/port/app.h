@@ -19,6 +19,12 @@ typedef struct {
     babb_grid grid;
 } babb_app;
 void app_init(babb_app *a, babb_core *core);
+/* After boot replay: derive running/suspended from recovered
+ * marks. An instance left open by a previous boot is interrupted:
+ * it comes back held (suspended), never silently running, so
+ * resuming it is an explicit punch and the dead span is not
+ * invented. */
+void app_restore_state(babb_app *a);
 void app_set_codes(babb_app *a, const char *const *codes, unsigned n);
 /* Handle committed gesture; occurrence tick is boundary (D-32). */
 void app_gesture(babb_app *a, const gesture *g);

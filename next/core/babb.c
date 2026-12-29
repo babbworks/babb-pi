@@ -9,6 +9,18 @@ void babb_init(babb_core *c, uint32_t boot_id, babb_storage storage) {
     c->day_boundary_min = 0;
 }
 
+int babb_replay_mark(babb_core *c, const babb_mark *m) {
+    if (c->n_marks >= BABB_MAX_MARKS) return -1;
+    c->marks[c->n_marks++] = *m;
+    if (m->seq >= c->next_seq) c->next_seq = m->seq + 1;
+    if (m->instance >= c->next_instance)
+        c->next_instance = m->instance + 1;
+    if (m->instance2 >= c->next_instance)
+        c->next_instance = m->instance2 + 1;
+    c->tray_seq = 0; /* tray never survives a boot (D-29) */
+    return 0;
+}
+
 static const uint8_t lane_bound[LANE_COUNT] = {8, 8, 4, 16, 16, 4};
 static size_t queued_count(const babb_core *c) {
     size_t n = 0; int lane; size_t i;
@@ -213,7 +225,15 @@ int babb_is_today(const babb_core *c, int minute_of_day, int day_offset) {
 /* Fold: replay marks; instance state derived, never stored (issue #3). */
 typedef struct { uint32_t id; uint8_t cls, state; /*0 open 1 susp 2 done*/
     uint64_t seg_start, accum; uint16_t provided_min; uint8_t sanctioned;
-    uint64_t first_begin, last_end; } inst_t;
+    uint64_t first_begin, last_end; uint32_t seg_boot; } inst_t;
+/* A segment only accrues within the boot that started it: ticks
+ * are per-boot monotonic, so a span crossing power death has an
+ * unknown length and must never be invented (interrupted time is
+ * labelled by absence, not estimated). */
+static uint64_t seg_span(const inst_t *t, const babb_mark *m) {
+    if (m->boot_id != t->seg_boot || m->tick_occ < t->seg_start) return 0;
+    return m->tick_occ - t->seg_start;
+}
 void babb_fold(const babb_core *c, uint64_t eval, babb_totals *out) {
     inst_t inst[128]; size_t ni = 0, i, j;
     memset(out, 0, sizeof *out); memset(inst, 0, sizeof inst);
@@ -223,16 +243,22 @@ void babb_fold(const babb_core *c, uint64_t eval, babb_totals *out) {
         for (j = 0; j < ni; j++) if (inst[j].id == m->instance) t = &inst[j];
         if (m->phase == BABB_BEGIN && !t && ni < 128) {
             t = &inst[ni++]; t->id = m->instance; t->cls = m->cls;
-            t->seg_start = m->tick_occ; t->first_begin = m->tick_occ;
+            t->seg_start = m->tick_occ; t->seg_boot = m->boot_id;
+            t->first_begin = m->tick_occ;
             t->provided_min = m->provided_min; t->sanctioned = m->sanctioned;
         } else if (t && m->phase == BABB_SUSPEND && t->state == 0) {
-            t->accum += m->tick_occ - t->seg_start; t->state = 1;
-        } else if (t && m->phase == BABB_RESUME && t->state == 1) {
-            t->seg_start = m->tick_occ; t->state = 0;
+            t->accum += seg_span(t, m); t->state = 1;
+        } else if (t && m->phase == BABB_RESUME &&
+                   (t->state == 1 || t->seg_boot != m->boot_id)) {
+            /* Resume from suspension, or explicit resume of an
+             * instance interrupted by power death: segment
+             * re-anchors here, dead span never invented. */
+            t->seg_start = m->tick_occ; t->seg_boot = m->boot_id;
+            t->state = 0;
         } else if (m->phase == BABB_LAP) {
             /* End instance, begin instance2, same tick (D-35). */
             if (t && t->state != 2) {
-                if (t->state == 0) t->accum += m->tick_occ - t->seg_start;
+                if (t->state == 0) t->accum += seg_span(t, m);
                 t->state = 2; t->last_end = m->tick_occ;
             }
             if (m->instance2 && ni < 128) {
@@ -241,20 +267,25 @@ void babb_fold(const babb_core *c, uint64_t eval, babb_totals *out) {
                     if (inst[j].id == m->instance2) u = &inst[j];
                 if (!u) {
                     u = &inst[ni++]; u->id = m->instance2; u->cls = m->cls;
-                    u->seg_start = m->tick_occ; u->first_begin = m->tick_occ;
+                    u->seg_start = m->tick_occ; u->seg_boot = m->boot_id;
+                    u->first_begin = m->tick_occ;
                     u->provided_min = m->provided_min;
                     u->sanctioned = m->sanctioned;
                 }
             }
         } else if (t && (m->phase == BABB_END || m->phase == BABB_DISPOSITION)
                    && t->state != 2) {
-            if (t->state == 0) t->accum += m->tick_occ - t->seg_start;
+            if (t->state == 0) t->accum += seg_span(t, m);
             t->state = 2; t->last_end = m->tick_occ;
         }
     }
     for (j = 0; j < ni; j++) {
         inst_t *t = &inst[j]; uint64_t dur = t->accum, end = t->last_end;
-        if (t->state == 0) { dur += eval - t->seg_start; end = eval; out->open_instances++; }
+        if (t->state == 0) {
+            if (t->seg_boot == c->boot_id && eval >= t->seg_start)
+                dur += eval - t->seg_start; /* else interrupted */
+            end = eval; out->open_instances++;
+        }
         if (t->state == 1) out->suspended_instances++;
         out->by_class_ms[t->cls] += dur; out->run_ms += dur;
         if (t->provided_min) {

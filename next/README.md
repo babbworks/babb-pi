@@ -36,8 +36,8 @@ watching. Branch head at staging: `2bc6418`; D-32 staged locally in
 - `port/app.*` gestures->core, REST/BREAK select, suspension, lock,
   USB anchor/export stub (JSONL)
 - `port/storage_file.*` host storage impl, stub-first
-- `firmware/` PlatformIO + Arduino wiring, NVS storage (namespace
-  babbnext, preview journal untouched), Setup211 pins, rotation 2
+- `firmware/` PlatformIO + Arduino wiring, Setup211 pins, rotation 2;
+  journal storage is the raw `babbjrn` partition (see below)
 - Tests: `make test` 20, `make test-port` port 21 + characterization 6
 - Firmware NOT compiled here: no PlatformIO toolchain, vendor pinning
   undecided (#1). Flash-and-look remains Morgen's.
@@ -57,8 +57,8 @@ Capacity/drift measurement on device, session/day selection UI.
   torn tail, corruption stop, capacity refusal, grid nav/confirm/
   cancel/backspace, app tray integration). Core 20, port 21,
   characterization 6 still pass.
-- Remaining: device flash-partition backend for journal (NVS blob or
-  raw partition), code list sync, firmware compile/flash on tpad.
+- Remaining then: device flash-partition backend, code list sync,
+  firmware compile/flash on tpad. Backend since wired (below).
 
 ## Crash/flood probes (2026-12-29)
 - `tests/test_crash_flood.c`, `make test-probes`: 1,601 cases,
@@ -80,3 +80,20 @@ Capacity/drift measurement on device, session/day selection UI.
   pair-or-neither at every lap write boundary and every
   truncation/corruption offset. Suites: core 20, port 21,
   characterization 6, journal-grid 35.
+
+## Device journal backend (2026-12-29)
+- `port/flash_journal.{h,c}`: streaming append-only backend over an
+  abstract NOR block device; shared record codec with byte-array
+  journal; torn tail sector-skips, corruption stops, full refuses.
+- `firmware/partitions.csv`: stock offsets kept (preview NVS
+  untouched); former spiffs region is raw `babbjrn` partition.
+  `firmware/src/storage_flash.*` binds ESP-IDF partition API.
+- Boot: recover -> replay into core -> restore running/held
+  (interrupted instance returns held; fold never invents
+  cross-boot time). Serial: ANCHOR, EXPORT (streaming JSONL +
+  EXPORT-END line), STATUS, FORMAT-JOURNAL CONFIRM.
+- Tests: `make test-flash` 34 checks (mock NOR, torn stub/mark,
+  sector-skip resume, corruption, garbage/format, capacity,
+  absent device, replay/restore/cross-boot fold). `make test-all`
+  runs every suite. Design/risks: `docs/06-device-journal-backend.md`.
+- Firmware still compiles on tpad, not here.

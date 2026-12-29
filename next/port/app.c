@@ -5,6 +5,34 @@ static const char *default_codes[]={"01","02","07","12","G","BB","BK","G-07","BB
 void app_init(babb_app *a,babb_core *core){ memset(a,0,sizeof *a);
     a->core=core; a->mode=APP_NORMAL; a->session_open=1;
     grid_init(&a->grid,default_codes,9); }
+void app_restore_state(babb_app *a){
+    size_t i; uint32_t running_boot=0;
+    a->running=0; a->suspended=0; a->running_cls=0;
+    for(i=0;i<a->core->n_marks;i++){ const babb_mark *m=&a->core->marks[i];
+        if(m->stratum==BABB_PROJECTED) continue;
+        switch(m->phase){
+        case BABB_BEGIN: a->running=m->instance; a->running_cls=m->cls;
+            running_boot=m->boot_id;
+            if(a->suspended==m->instance) a->suspended=0;
+            break;
+        case BABB_LAP: if(a->suspended==m->instance) a->suspended=0;
+            a->running=m->instance2; a->running_cls=m->cls;
+            running_boot=m->boot_id; break;
+        case BABB_SUSPEND: if(a->running==m->instance) a->running=0;
+            a->suspended=m->instance; break;
+        case BABB_RESUME: a->running=m->instance; running_boot=m->boot_id;
+            if(a->suspended==m->instance) a->suspended=0;
+            break;
+        case BABB_END: case BABB_DISPOSITION:
+            if(a->running==m->instance) a->running=0;
+            if(a->suspended==m->instance) a->suspended=0;
+            break;
+        default: break;
+        } }
+    if(a->running && running_boot!=a->core->boot_id){
+        a->suspended=a->running; a->running=0; /* interrupted: held */
+    }
+}
 void app_set_codes(babb_app *a,const char *const *codes,unsigned n){
     grid_init(&a->grid,codes,n); }
 static void begin_cls(babb_app *a,babb_class cls,const gesture *g){
