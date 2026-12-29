@@ -50,3 +50,18 @@ Classes: **EXT** extension (standard silent, Babb needs it),
   row is open, labelled as such.
 - Review at each Babb landing sweep; rows closed only by merged
   amendment, declared break, or explicit owner park.
+
+## GS2-021..032 (2026-12-29 probe + investigation)
+
+- GS2-021 AMB class representation kind vs facet at capture.
+- GS2-022 EXT provided-span accounting excess/unused.
+- GS2-023 EXT lap/switch atomic pair semantics.
+- GS2-024 AMB pause/break/waiting vocabulary.
+- GS2-025 EXT profile synonym sets for begin/end.
+- GS2-026 AMB device-enacted auto-end authority.
+- GS2-027 AMB handover/on-call allocation.
+- GS2-028 AMB interruption coverage guidance (suspension/phase/pending/gap).
+- GS2-029 EXT projected assembly + enacted citation; abandoned assembly disposition.
+- GS2-030 EXT coordinator contract: single-writer sequencer, occurrence latch, atomic batch, stub-first crash rule.
+- GS2-031 AMB PAUSE encoding SUSPEND/RESUME vs end+begin (D-25 chose suspend).
+- GS2-032 AMB BREAK sanction claim at punch (D-27).

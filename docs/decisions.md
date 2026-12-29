@@ -167,6 +167,152 @@ contact).
 
 ---
 
+### D-18 — Class claimed at punch, corrected by later facet; LEARN first-class
+
+Date: 2026-12-29. Owner chose: "class claimed at punch, corrected if
+needed by later facet" (probe decision 1, hybrid). Owner added: LEARN
+to be considered first-class with WORK — apprenticeship and instruction
+mixing with work or occurring on its own. Association of projects /
+tasks / goals / customers with punches is a later work-system layer;
+purest form is user-made associations, small codes (letters/numbers)
+under T-QT Pro constraints, device synced with only currently relevant
+customers/work to scroll and select.
+Status: **owner decision on timing; LEARN first-class under
+consideration** in class-vocabulary meditation before probe decision 2.
+
+---
+
+### D-19 — Core primary classes: WORK, LEARN, TEACH, RELATED, PAUSE, REST
+
+Date: 2026-12-29. Owner chose the six-primary core (over five with
+TEACH as facet; park offered). Primaries kept low; primaries are about
+limitations and intentions, not preferences — REST/RECHARGE is bodily
+limitation, BREAK its sanctioned subvariant with provided-span facets.
+WAIT/TRAVEL/CARE profile-promotable. Association selection may search a
+small on-device or networked linked database by small identifiers;
+buttons move through number/letter grids, select, confirm.
+Status: **owner decision, direction adopted for design.**
+
+---
+
+### D-20 — Grants may distinguish class; default grants don't
+
+Date: 2026-12-29. Owner chose optional class scope in grants (over
+mandatory; park offered). Device/model template grants use class scope;
+human root grant does not. Reclassification is a facet assertion under
+its own grant; original punch stands. Probe decision 3 (pause
+first-class) settled by D-19. Status: **owner decision.**
+
+---
+
+### D-21 — Provided-span excess/unused shown; books posting opt-in
+
+Date: 2026-12-29. Owner chose: excess/unused REST computed and shown
+by method by default; posting to books (owed rest / overtime) opt-in
+per profile declaration. Status: **owner decision.**
+
+---
+
+### D-22 — RELATED counts toward work, nested and goal
+
+Date: 2026-12-29. Owner chose: default method includes nested and
+goal-related RELATED in work total, related separately identifiable,
+method name travels with the number; other methods may declare
+nested-only. Status: **owner decision.**
+
+---
+
+### D-23 — Gesture mapping B (8 gestures); REST/BREAK span semantics
+
+Date: 2026-12-29. Owner: Mapping B looks good; both-buttons single
+and both-buttons hold are distinct — eight gestures total. BREAK
+option 1: REST punched by right hold, provided/stated span attached by
+grid facet; REST may carry a stated span launching a visible timer
+(View, not record); punching back in before expiry shortens it; at
+expiry user is offered accept-end, which makes the record and
+continues work. REST without span is plain rest, not stuck as break.
+Mapping: L single WORK, L double LEARN, L hold TEACH, R single PAUSE,
+R double RELATED, R hold REST, both single home/grid, both hold
+session-end/lock (proposed). Lap = begin-while-running same class.
+Status: **owner decision direction; View/UI details to work out.**
+
+---
+
+### D-24 — Assembly shape: punch-immediately floor + projected assembly
+
+Date: 2026-12-29. Owner chose hybrid: punch always works immediately
+bare; projected assembly may be prepared and cited by enacted punch;
+required-where-prepared available as profile option. Sequencer
+ordering/prioritization addressed after remaining decisions.
+Status: **owner decision.**
+
+---
+
+### D-25 — PAUSE suspends; new instance begin also available
+
+Date: 2026-12-29. Owner: "pause is suspend and resume but our
+interface should allow for a new instance of work begin also."
+Suspended instance lives through pause; beginning a new instance
+during/after pause does not force resume or death of suspended one;
+disposition offered at reflect. Status: **owner decision.**
+
+---
+
+### D-26 — Suspended disposition at reflect, never forced
+
+Date: 2026-12-29. When new instance begins while one suspended, all
+dispositions offered at reflect (continue suspended; ended at pause
+start; ended at new begin; ended at pronouncement; converted),
+none forced at new begin. Retroactive pronouncements are reported
+acts citing pause mark. Status: **owner decision.**
+
+---
+
+### D-27 — REST selection offers regular REST or BREAK
+
+Date: 2026-12-29. Owner confirmed correction: selecting REST shows
+regular REST or BREAK; BREAK claims sanction at punch, provided span
+by grid after; regular REST optional stated span, no sanction.
+Status: **owner decision.**
+
+---
+
+### D-28 — Declared session + declared day boundary
+
+Date: 2026-12-29. Owner chose declared session + declared day
+boundary. Flagged: day/month selection, entry lists; today assumed,
+other-day selection opens backdated (reported) vs future (planning)
+UI logics — no running punch either, spans brought up right away;
+not coding both immediately. Start: display date/time, frame entries
+with visual confirmation for today. Status: **owner decision.**
+
+---
+
+### D-29 — Pending tray until next punch or screen sleep
+
+Date: 2026-12-29. Owner: tray until next punch or screen sleep,
+requires its own design session later. Status: **owner decision,
+design session owed.**
+
+---
+
+### D-30 — Model reported/projected; human confirmation enacts
+
+Date: 2026-12-29. Owner: enacted by human confirmation, batchable
+with general accept (people trust AI agent work); such screens must
+offer one-click view of records/summary for visual analysis and
+confirmation. Status: **owner decision.**
+
+---
+
+### D-31 — Conformance-gated claims, profile-first build
+
+Date: 2026-12-29. Owner chose conformance-gated claims with
+profile-first build; extensions graduate via GS2 register.
+Status: **owner decision.**
+
+---
+
 ## Retired / Superseded
 
 *(none yet)*
