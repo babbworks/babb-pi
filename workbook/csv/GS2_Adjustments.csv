@@ -1,0 +1,33 @@
+ID,Class,Potential adjustment,Uncovered by,Proposed home,Status
+GS2-001,EXT,"Monotonic evidence fields in act data (uint64 tick, boot identity, time-tier/quality T0–T3) with fold rules for comparable pairs; incomparable = typed gap",Device time rehearsal; weld §4.1,Babb profile first; STREAM amendment if general,open
+GS2-002,EXT,"Anchor record shape: (monotonic, wall, source, uncertainty interval, grant cited); drift calibration evidence","Weld §4.1; §9 anchors legislated, shape not",Profile bridge; candidate §9 amendment,open
+GS2-003,EXT,Sleep/wake sample acts bounding sleep span with RTC quality; coarse sleep widens uncertainty,Pocketable direction,Profile; candidate extension,open
+GS2-004,EXT,Power states (awake/asleep/dead/charging) as port states distinct from lifecycle and clock pause; unobservable death = interrupted + typed gap at next boot,Weld §4.2,Device profile; no kernel change expected,open
+GS2-005,EXT,Occurrence vs commit as named data fields with fold precedence (press edge vs classifier decision),Audit FND-006; weld §4.3,Profile bridge; candidate extension,open
+GS2-006,AMB,"Atomic multi-act transition failure semantics (classification switch = end+begin): partial transition visible/recoverable, never silent success",Audit FND-004,Profile stated semantics; possible §7 clarification,open
+GS2-007,EXT,"Capacity bounds, torn-write recovery to last good record, export-archive ritual, pruning only over sealed prefix with seal+snapshot",Audit FND-004/005; weld §4.4,Profile §13 bounds; §11.9 already points,open
+GS2-008,EXT,"Physical possession as root-trust evidence at port, never a kernel grant; confirmation rituals recorded; lost-device revocation path",Weld §4.5,Babb profile + Genero identity contract,open
+GS2-009,GAP,"Reported-interval pairing: record-only begins did not pair with ends in reference kernel (probe); reported time now owner-accepted for Babb, mechanism must close deliberately",First-device probe; Morgen 2026-12-29,STREAM issue with vectors; Babb bridge until fixed,open
+GS2-010,AMB,"Session/day semantics: explicit session acts vs inferred grouping; ""today"" needs anchor or manual boundary, neither faked",Audit FND-007; weld §4.6,Profile; Sessions lens method,open
+GS2-011,AMB,Classification relation (RELATED ⊂ work) in kind tree vs View method — probe-decided,Weld decision 2,Babb profile; kind-declaration interaction,open
+GS2-012,EXT,"Heartbeat/liveness sample acts for Board presence claims, freshness fail-closed",E4/E13 essentials,Profile; candidate Reader method,open
+GS2-013,EXT,Authored profile compositions (`.babbrc`/trade packs) with hash identity,Weld §4.6; §11.3,Profile compositions,open
+GS2-014,AMB,Engine/budget fields as conserved token kinds under §8 vs new kernel fields,Concept P-06,"§8 application, likely no amendment",open
+GS2-015,AMB,Generational root board + successor genealogy for continuity vs no-resurrection,Weld §1.4 conflict,Profile topology; possible §3/§4 clarification,open
+GS2-016,AMB,Many Babbs vs one-writer-per-board: many boards + contact as the reconcile shape,Weld §1.4; decision 1,Topology decision first,open
+GS2-017,GAP,Spec text lag: case-folding (d-131) and kind declaration (KIND-01/02) adopted but not fully in welded spec text; pack-vs-versions seam,Weld caveat,STREAM housekeeping sweep,open
+GS2-018,EXT,"Concurrency measures as named Reader methods (run/actor/wall/peak, allocation rules) with disposition accounting checksum",Morgen 2026-12-29; Bundy lab,Method registry; Bundy lens graduation path,open
+GS2-019,AMB,"Borrowed-model principal: named principal class with reported/projected default strata, uses/expiry bounds",Kernel rehearsal; weld decision 6,Profile grants; possible §5 note,open
+GS2-020,BRK,"None declared yet. Any Babb divergence from gen-spec-2 must land here as a named break before it ships, never as silent preference",Weld §1.1,—,open
+GS2-021,AMB,Class representation kind vs facet at capture,Probe 2026-12-29,Profile,open
+GS2-022,EXT,Provided-span accounting excess/unused,Probe,Method/books opt-in D-21,open
+GS2-023,EXT,Lap/switch atomic pair semantics,Probe,Coordinator GS2-030,open
+GS2-024,AMB,Pause/break/waiting vocabulary,Probe/investigation,Profile primaries D-19,open
+GS2-025,EXT,Profile synonym sets for begin/end,Probe,Profile,open
+GS2-026,AMB,Device-enacted auto-end authority,Probe,Grant/profile,open
+GS2-027,AMB,Handover/on-call allocation,Probe,Method registry,open
+GS2-028,AMB,Interruption coverage guidance suspension/phase/pending/gap,Investigation,Profile mapping,open
+GS2-029,EXT,Projected assembly + enacted citation; abandoned disposition,D-24,Profile/extension,open
+GS2-030,EXT,Coordinator contract single-writer/latch/atomic/stub-first,D-32,Device-port law candidate,open
+GS2-031,AMB,PAUSE encoding SUSPEND/RESUME vs end+begin (D-25 suspend),Investigation,Profile,open
+GS2-032,AMB,BREAK sanction claim at punch (D-27),Investigation,Profile,open

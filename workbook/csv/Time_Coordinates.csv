@@ -1,0 +1,9 @@
+Coordinate,Meaning,Rule
+sequence,log order,coordinator assigns
+monotonic tick,uint64 ms boot-relative,duration=end-begin same boot
+boot identity,power epoch,incomparable across boots without anchor
+occurrence,stable edge latch,fold uses occurrence
+commit,classifier/write time,audit delta evidence
+wall anchor,monotonic↔wall source+uncertainty,only anchors move authority time
+evaluation/window,fold instant/window,declared fold
+tiers T0-T3,monotonic/wall-est/RTC/disciplined,IDEA-002 proposed

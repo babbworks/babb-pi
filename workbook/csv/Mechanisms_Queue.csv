@@ -1,0 +1,19 @@
+#,Mechanism,Layer,Status,Gated by,Evidence owed
+1,Coordinator/sequencer,foundation,"core coded, tests pass",—,crash/flood/overflow probes
+2,Core/journal/port seams,foundation,C99 core started,characterization tests,host tests
+3,Record format,foundation,DEFERRED owner,owner return,capacity measurement
+4,Recovery states/versioning,foundation,designed direction,record format,migration vectors
+5,Capacity/export-archive,foundation,unmeasured,record format,measurement OBS
+6,Reproducible build,foundation,recommendation ready,owner pin choice,fresh-clone build+flash
+7,Six primaries+mapping B,clock,core coded,port,device OBS
+8,Suspension pause+dispositions,clock,core coded,port UI,device OBS
+9,Occurrence/monotonic/anchors,clock,core ticks,"port latch, USB anchor",drift measurement
+10,Session/day today framing,clock,decided D-28,port display,device OBS
+11,Assembly+tray,clock,core+design,port UI,device OBS
+12,Grid selection,clock,designed direction,port UI,usability OBS
+13,Method registry/folds,clock,core fold partial,—,method vectors
+14,Scoped grants/model confirm,trust,decided D-20/D-30,identity,negative vectors
+15,Root+child boards/genesis,trust,decided D-17,kernel/profile,genesis evidence
+16,Designer tool,trust,lean spec,mechanisms built,parameter proof
+17,Host tools export/verify,trust,preview scripts,record format,replay verify
+18,Conformance vectors,trust,gated claims D-31,kernel,denominators

@@ -1,0 +1,10 @@
+Parameter,Range,Default,Who may change,Breaks at extreme
+Lane order,permutation of 6 lanes,boundary > disposition > anchor > assembly/facet > model > sync/heartbeat,profile only,boundary below model = punch delayed behind proposals
+Lane bounds (queue depth),1..64 per lane,"boundary 8, disposition 8, anchor 4, assembly 16, model 16, sync 4",profile,unbounded = memory exhaustion; too small = loud refusals in normal use
+Model proposal rate limit,0..60/min,6/min,owner grant (D-20/D-30),high = assembly spam; 0 = model mute
+Stub contents,fixed v1: seq+tick+boot+checksum,—,nobody (format-versioned),larger stub = wear; smaller = gap unrecoverable
+Batch atomicity,"pair-or-neither, always",on,nobody,"off = torn lap/switch, gap/overlap lies"
+Overflow behaviour,refuse loudly to proposer,refuse,nobody,silent drop forbidden in all profiles
+Boundary pre-emption,"queued intentions only, never mid-batch",on,profile,mid-batch pre-emption tears atomic pairs
+Occurrence latch source,stable edge / commit,stable edge,nobody,commit = gesture latency inside recorded boundary (FND-006)
+Heartbeat interval,off / 1..60 min,off (pocket v1),profile,"frequent = flash wear, battery"

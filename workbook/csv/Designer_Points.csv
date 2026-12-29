@@ -1,0 +1,9 @@
+Mechanism,Manipulation points,Adjustable by
+sequencer,lane order/bounds/rate/stub/atomicity/overflow/latch/heartbeat,profile/owner/nobody per spec
+tray,"close events, precedence",profile
+gestures,mapping B assignments,profile
+primaries,class set promotion WAIT/TRAVEL/CARE,owner/profile
+day boundary,boundary instant,profile
+grants,"class scope, model rate, auto-accept",owner
+methods,fold definitions,method registry
+record format,binary/JSON/mirror,owner deferred

@@ -1,0 +1,7 @@
+Unknown,How resolved,Blocks
+exact T-QT variant/battery,inspect/record DEV,pocketable
+journal identity/genesis date,first export,identity
+NVS/flash capacity transitions,measure #5,record format
+awake/sleep drift,measure anchors,time quality
+"sleep/wake latency, pocket press",device OBS,power design
+watch crystal presence,board verify; do not assert,sleep accuracy

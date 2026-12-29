@@ -1,0 +1,10 @@
+Method,Definition,Declared by
+run,sum interval durations,method registry
+actor,union per actor
+wall,union coverage
+peak,max concurrency
+work-incl-related,work+related nested+goal D-22
+excess/unused,provided span vs actual D-21
+today/session,declared window fold D-28
+allocation,"equal/priority declared, sums to wall"
+disposition checksum,begins=intervals+open+excluded; orphans separate

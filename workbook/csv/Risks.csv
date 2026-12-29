@@ -1,0 +1,8 @@
+Risk,Impact,Mitigation
+flash wear stub-first,capacity/life,"tiny stub, measure #5"
+single coordinator SPOF,all writes,"bounded simple loop, probes"
+model assembly spam,log pollution,rate limit grant
+pocket presses,false punches,"void disposition, lock"
+battery death mid-span,interrupted,typed gap never invent
+grant hardening placeholders,authority,scoped grants #8
+designer knobs before machinery,wrong map,"lean spec, grow per mechanism"

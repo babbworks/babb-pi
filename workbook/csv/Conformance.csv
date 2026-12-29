@@ -1,0 +1,5 @@
+Claim,Allowed when,Current standing
+preview working clock/home,owner OBS-001,"true, labelled preview"
+reference-JSON journal,stated as such,not standardized wire format
+STREAM-based,vectors pass denominators,not yet
+full gen-spec-2 conformance,suite pass,not claimed D-31

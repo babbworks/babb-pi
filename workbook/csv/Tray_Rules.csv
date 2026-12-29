@@ -1,0 +1,6 @@
+Rule,Detail,Source
+Tray is UI state not write cache,Facets write immediately citing punch; power death loses only unmade selections,02-tray-design
+Close events,Next punch / screen sleep / home / session end,D-29
+Precedence,"Tray facet completes punch; later = reflect assertion, later facet supersedes class",D-18
+REST/BREAK span,Tray facet after selection,D-27
+Model pre-fill,"Proposal only, human confirms",D-30

@@ -1,0 +1,11 @@
+Issue,Lane,Title,Register refs,Status,Done means
+1,device-tqt/host,Reproducible build from fresh clone,FND-001,open; paused by owner doubt; vendor delta cleared Setup211,Pin mechanism+claim chosen; fresh clone builds; flash-and-look OBS/REL
+2,core/journal,Extract core/journal/device-port seams behind characterization tests,"FND-002,FND-010",open; C99 core started babb-pi-next,Preview behaviour frozen by tests; seams extracted
+3,journal/clock,Single source of truth totals always replay,FND-003,open; core fold does this,No saved-state blob authority
+4,journal,Named recovery states + versioning/migration,FND-004,open,No undifferentiated LOG ERROR; migration designed
+5,journal,Measure capacity; full/export-archive flow,FND-005,open,Transitions capacity measured; designed full flow
+6,clock,Occurrence vs commit; monotonic 64-bit + boot identity,"FND-006,IDEA-002",open; core has ticks,Edge latch in firmware; anchors
+7,clock/core,Sessions/days totals,FND-007,open; D-28 decided,Declared session/day; today answerable
+8,core,Grants scoped to exactly what Babb needs,FND-008,open; D-20/D-30,Minimal grants; model reported/projected
+9,docs,Reconcile MAP/decisions/read order,FND-009,partly landed,Sweep complete
+10,clock,On-device record format decision,IDEA-001,DEFERRED by owner; do not re-raise unasked,Owner chooses binary+JSONL / JSON / binary+mirror

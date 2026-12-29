@@ -1,0 +1,7 @@
+Element,Rule,Status
+session,"declared open/close, proposed first punch",D-28
+day boundary,"declared profile, midnight default",D-28
+today framing,"date/time display, visual confirmation today",start here
+backdated,"reported UI, spans right away, no running punch",flagged not coding yet
+future,planning projected UI,flagged
+day/month lists,entry selection,flagged enrichment

@@ -1,0 +1,9 @@
+Gesture,Action,Notes
+Left single,WORK begin / lap,Begin-while-running same class = lap instance
+Left double,LEARN,
+Left hold,TEACH,
+Right single,PAUSE / resume,Suspension D-25
+Right double,RELATED nest,
+Right hold,REST selection regular/BREAK,Span by grid after
+Both single,Home / grid,Customer numbers job letters
+Both hold,Session end / lock (proposed),D-23/D-28

@@ -313,6 +313,18 @@ Status: **owner decision.**
 
 ---
 
+### D-32 — Stub-first crash rule + sequencer priority lanes; designer tools
+
+Date: 2026-12-29. Owner adopted proposal: stub-first write (moment
+survives as typed gap), priority lanes boundary > disposition >
+anchor > assembly/facet > model proposal > sync/heartbeat, bounded
+queue, loud refusal. Owner note: CLI/resulting tools need "designer"
+aspects so sequencer etc. adjustable based on architecture/functions;
+creating designer for numerous things proves total understanding of
+design/operations. Status: **owner decision + direction.**
+
+---
+
 ## Retired / Superseded
 
 *(none yet)*

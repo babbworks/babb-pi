@@ -1,0 +1,8 @@
+Source,Methodology lesson,Used how
+STREAM reference pack,"compile existing docs, FREEZE+MANIFEST.sha256, index only, regenerate per version",pack structure
+signature-census-128.csv,"one row per position, coordinate bits, evidence column",aspect sheets one row per element
+declared-breaks.csv,"id, old, new, reason, status",GS2/decisions status discipline
+statements-additions.csv,"statement, marker, source",claim labels
+tracking handoffs,lane/status/done rows,issues sheet
+babb-home checkout,"website copies, not project furnishing template; standard lives in stream repo",not used as template; noted gap
+babb-pi recording system,"issues=work, registers=evidence, decisions=owner, inbox=capture",canonical sources

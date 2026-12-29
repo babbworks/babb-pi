@@ -1,0 +1,7 @@
+Priority,Lane,Proposers,Bound default,Rule
+1,boundary,human punches,8,"Pre-empts queued, never mid-batch"
+2,disposition,"reflect, batch accept",8,
+3,anchor,USB time tie,4,
+4,assembly/facet,"preparation, tray",16,Queued facets keep tray precedence
+5,model,borrowed model proposals,"16, 6/min",Grant-gated D-30
+6,sync/heartbeat,"second Babb, liveness",4,Yields always

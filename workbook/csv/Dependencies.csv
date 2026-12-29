@@ -1,0 +1,7 @@
+Item,Depends on,Type
+journal internals,record format,owner decision
+capacity,record format+stub,measurement
+port UI,core+gesture map,build
+conformance claims,vectors,evidence
+GS2 graduation,STREAM issue+vectors+owner,standard
+designer tool,mechanisms built,proof

@@ -1,0 +1,9 @@
+Class,Intention,Clock,Notes,Decision
+WORK,Doing,runs,Start simpler sense; lap=new instance,D-19
+LEARN,Learning/apprenticeship,runs,Mixes with work or alone,D-18/D-19
+TEACH,Teaching/instructing,runs,First-class,D-19
+RELATED,Connected span nested or goal-related,runs,"Counts toward work, method declares",D-22
+PAUSE,"Unwelcome deviation, return ASAP",suspend holding or consuming,Instance lives through; new instance allowed,D-25
+REST,"Rest/recharge, limitation not preference",stopped for work measure,Regular or BREAK selection; span optional,D-27
+BREAK,REST + sanctioned provided span,as REST,Sanction claimed at punch; excess/unused by method,D-21/D-27
+WAIT,Condition not act (facet/pending),varies,No WAIT verb; reason facet,Investigation
