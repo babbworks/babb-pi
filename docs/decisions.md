@@ -325,6 +325,18 @@ design/operations. Status: **owner decision + direction.**
 
 ---
 
+### D-33 — Own vendor repos under babbworks, pinned by hash
+
+Date: 2026-12-29. Clean-slate owner decision: obtain firmware/vendor
+sources into pristine mirror repos under babbworks (upstream URL,
+revision, date, hash, licence in README; no silent modifications;
+patches as marked branch/patch in babb-pi), pin by commit hash;
+external downloads only to update mirrors deliberately, never
+build-time dependency. First: LilyGO T-QT 230f0c0. Settles issue #1
+mechanism; claim pinned inputs. Status: **owner decision.**
+
+---
+
 ## Retired / Superseded
 
 *(none yet)*
