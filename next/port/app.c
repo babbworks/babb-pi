@@ -72,10 +72,10 @@ int app_export_jsonl(const babb_app *a,char *buf,unsigned cap){
     for(i=0;i<a->core->n_marks;i++){ const babb_mark *m=&a->core->marks[i];
         int w=snprintf(buf+n,cap-n,
           "{\"seq\":%u,\"occ\":%llu,\"commit\":%llu,\"boot\":%u,\"inst\":%u,"
-          "\"cite\":%u,\"cls\":%u,\"phase\":%u,\"stratum\":%u,\"sanc\":%u,"
+          "\"inst2\":%u,\"cite\":%u,\"cls\":%u,\"phase\":%u,\"stratum\":%u,\"sanc\":%u,"
           "\"prov\":%u,\"assoc\":\"%s\"}\n",m->seq,
           (unsigned long long)m->tick_occ,(unsigned long long)m->tick_commit,
-          m->boot_id,m->instance,m->cite,m->cls,m->phase,m->stratum,
+          m->boot_id,m->instance,m->instance2,m->cite,m->cls,m->phase,m->stratum,
           m->sanctioned,m->provided_min,m->assoc);
         if(w<0||(unsigned)w>=cap-n) return -1;
         n+=(unsigned)w; }

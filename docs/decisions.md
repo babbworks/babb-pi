@@ -345,6 +345,14 @@ Status: **owner decision.**
 
 ---
 
+### D-35 — Composite lap/switch mark
+
+Date: 2026-12-29. Owner chose composite lap mark fix after crash
+probes found lap not pair-or-neither. One mark carries end+begin.
+Status: **owner decision.**
+
+---
+
 ## Retired / Superseded
 
 *(none yet)*

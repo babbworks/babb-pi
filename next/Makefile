@@ -5,7 +5,7 @@ test: tests/test_babb
 tests/test_babb: core/babb.c core/babb.h tests/test_babb.c
 	$(CC) $(CFLAGS) -o $@ core/babb.c tests/test_babb.c
 clean:
-	rm -f tests/test_babb tests/test_port tests/test_characterization tests/test_journal_grid
+	rm -f tests/test_babb tests/test_port tests/test_characterization tests/test_journal_grid tests/test_crash_flood
 test-port: tests/test_port tests/test_characterization
 	./tests/test_port && ./tests/test_characterization
 tests/test_port: core/babb.c port/gesture.c port/view.c port/app.c port/grid.c port/storage_file.c tests/test_port.c
@@ -16,3 +16,7 @@ test-journal-grid: tests/test_journal_grid
 	./tests/test_journal_grid
 tests/test_journal_grid: core/babb.c port/journal.c port/grid.c port/app.c port/gesture.c tests/test_journal_grid.c
 	$(CC) $(CFLAGS) -o $@ core/babb.c port/journal.c port/grid.c port/app.c port/gesture.c tests/test_journal_grid.c
+test-probes: tests/test_crash_flood
+	./tests/test_crash_flood
+tests/test_crash_flood: core/babb.c port/journal.c port/gesture.c tests/test_crash_flood.c
+	$(CC) $(CFLAGS) -o $@ core/babb.c port/journal.c port/gesture.c tests/test_crash_flood.c

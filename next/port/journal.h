@@ -1,4 +1,5 @@
-/* Binary journal (D-34): versioned records, stub-first, CRC32 +
+/* Binary journal (D-34, format v2 for D-35 composite lap):
+ * versioned records, stub-first, CRC32 +
  * integrity chain, torn-write recovery to last good, capacity
  * accounting, JSONL export. Spec: docs/04-binary-journal-format.md.
  * Backend is a byte array (flash partition / file / NVS blob on
@@ -6,10 +7,12 @@
 #ifndef JOURNAL_H
 #define JOURNAL_H
 #include "../core/babb.h"
-#define BJ_VERSION 1
+#define BJ_VERSION 2       /* written version; v1 records readable */
+#define BJ_VERSION_MIN 1
 #define BJ_HDR 16          /* magic2 ver1 type1 len2 seq4 chain4 crc2pad? see spec */
 #define BJ_STUB_PAYLOAD 12 /* tick u64 + boot u32 */
-#define BJ_MARK_PAYLOAD 44
+#define BJ_MARK_PAYLOAD 48 /* v2: v1 44 + instance2 u32 at [44..47] */
+#define BJ_MARK_PAYLOAD_V1 44
 typedef struct {
     uint8_t *buf; size_t cap; size_t len; /* used bytes */
     uint32_t chain;        /* chain value of last good record */

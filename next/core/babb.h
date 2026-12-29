@@ -2,7 +2,8 @@
  * Decisions: D-18 class at punch/facet corrects; D-19 six primaries;
  * D-21 excess/unused shown; D-22 related counts in work by method;
  * D-23 lap=begin-while-running; D-24 assembly; D-25/26 suspension;
- * D-27 REST/BREAK; D-28 session/day; D-29 tray; D-32 stub+lanes.
+ * D-27 REST/BREAK; D-28 session/day; D-29 tray; D-32 stub+lanes;
+ * D-35 composite lap/switch mark (one mark, end+begin atomic).
  * Not standardized STREAM wire format; profile-first (D-31). */
 #ifndef BABB_H
 #define BABB_H
@@ -14,7 +15,10 @@ typedef enum { BABB_WORK=0, BABB_LEARN, BABB_TEACH, BABB_RELATED,
 typedef enum { BABB_ENACTED=0, BABB_REPORTED, BABB_PROJECTED } babb_stratum;
 typedef enum { BABB_BEGIN=0, BABB_END, BABB_SUSPEND, BABB_RESUME,
                BABB_FACET, BABB_ASSEMBLY, BABB_DISPOSITION,
-               BABB_ANCHOR, BABB_SESSION } babb_phase;
+               BABB_ANCHOR, BABB_SESSION,
+               BABB_LAP /* D-35 composite: instance ends, instance2
+                           begins, cls = successor class, same tick */
+               } babb_phase;
 /* Priority lanes, highest first (D-32). */
 typedef enum { LANE_BOUNDARY=0, LANE_DISPOSITION, LANE_ANCHOR,
                LANE_ASSEMBLY, LANE_MODEL, LANE_SYNC, LANE_COUNT } babb_lane;
@@ -27,7 +31,9 @@ typedef struct {
     uint64_t tick_occ;       /* occurrence: latched stable edge, monotonic ms */
     uint64_t tick_commit;    /* commit: when coordinator wrote it */
     uint32_t boot_id;
-    uint32_t instance;       /* span instance id, 0 = none */
+    uint32_t instance;       /* span instance id, 0 = none;
+                                LAP: the ending instance */
+    uint32_t instance2;      /* LAP only: successor instance id */
     uint32_t cite;           /* cited mark seq (assembly/facet/disposition) */
     uint8_t  cls;            /* babb_class */
     uint8_t  phase;          /* babb_phase */
@@ -45,7 +51,7 @@ typedef struct {
     int (*write_mark)(void *ctx, const babb_mark *m);
 } babb_storage;
 
-typedef struct { babb_mark mark; uint8_t lane; uint8_t used; } babb_intention;
+typedef struct { babb_mark mark; uint8_t lane; uint8_t used; uint32_t order; } babb_intention;
 
 typedef struct {
     babb_mark marks[BABB_MAX_MARKS];
@@ -57,18 +63,32 @@ typedef struct {
     int       session_open;
     int       day_boundary_min; /* declared, minutes after midnight (D-28) */
     uint32_t  refusals;      /* loud overflow refusals (D-32) */
+    uint64_t  now_ms;        /* coordinator clock, monotonic ms;
+                                set via babb_set_now / pump commit */
+    unsigned  model_rate_per_min; /* designer default 6, 0 = mute */
+    uint64_t  model_stamps[60];   /* accepted model submits, ring */
+    unsigned  model_stamp_n;      /* total accepted (ring index) */
+    uint32_t  rate_refusals; /* loud model rate-limit refusals */
+    uint32_t  next_queue_order;
 } babb_core;
 
 void babb_init(babb_core *c, uint32_t boot_id, babb_storage storage);
-/* Submit intention; 0 ok, -1 loud refusal (queue full / journal full). */
+/* Coordinator clock for rate limiting; monotonic, never moves back. */
+void babb_set_now(babb_core *c, uint64_t now_ms);
+/* Submit intention; 0 ok, -1 loud refusal (queue full / journal full /
+ * model rate limit). Model lane limited to model_rate_per_min
+ * accepted submits per rolling 60 s of coordinator clock. */
 int  babb_submit(babb_core *c, babb_lane lane, const babb_mark *m);
+int  babb_submit_at(babb_core *c, babb_lane lane, const babb_mark *m,
+                    uint64_t now_ms);
 /* Write queued intentions in lane order, stub-first. Returns written. */
 size_t babb_pump(babb_core *c, uint64_t tick_commit);
 
 /* Convenience constructors: build + submit + pump immediately. */
 uint32_t babb_punch_begin(babb_core *c, babb_class cls, uint64_t occ, uint64_t commit);
 int babb_punch_end(babb_core *c, uint32_t instance, uint64_t occ, uint64_t commit);
-/* Lap/switch: atomic end+begin pair, same occurrence tick (D-23). */
+/* Lap/switch: ONE composite mark (D-35), end+begin same tick,
+ * pair-or-neither under power death (single stub+mark write). */
 uint32_t babb_lap(babb_core *c, uint32_t instance, babb_class cls,
                   uint64_t occ, uint64_t commit);
 int babb_suspend(babb_core *c, uint32_t instance, uint64_t occ, uint64_t commit);

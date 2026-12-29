@@ -48,3 +48,9 @@ boundary lane below disposition. These are the honesty floor, not knobs.
 Crash-injection probe (kill power at each write phase, recover typed gap);
 flood probe (model lane saturated, boundary latency bounded by one batch);
 overflow probe (loud refusal, log unchanged). GS2-030 contract candidate.
+
+Probe results 2026-12-29 after D-35 (`docs/05-crash-flood-probes.md`,
+`make test-probes`: 1,464 cases, 13,059 checks, 0 failures,
+0 findings): crash/flood/overflow obligations proved. Composite
+LAP mark makes batch atomicity pair-or-neither by construction;
+model rate limit implemented (rolling window, coordinator clock).

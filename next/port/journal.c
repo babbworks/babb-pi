@@ -35,6 +35,7 @@ int bj_write_mark(void*ctx,const babb_mark*m){
  put32(p+16,m->boot_id); put32(p+20,m->instance); put32(p+24,m->cite);
  p[28]=m->cls;p[29]=m->phase;p[30]=m->stratum;p[31]=m->sanctioned;
  put16(p+32,m->provided_min); memcpy(p+34,m->assoc,8);
+ put32(p+44,m->instance2); /* D-35 composite successor, v2 */
  if(append_rec(j,2,m->seq,p,sizeof p)){return -1;} j->marks++; return 0;}
 babb_storage bj_storage(babb_journal*j){
  babb_storage s; s.ctx=j; s.write_stub=bj_write_stub; s.write_mark=bj_write_mark; return s;}
@@ -48,10 +49,12 @@ static int scan(babb_journal*j,size_t existing,babb_mark*out,unsigned max,
  j->stubs=j->marks=j->gaps=0;
  while(off+BJ_HDR+4<=existing){
   const uint8_t*h=j->buf+off; size_t plen,need; uint32_t crc;
-  if(h[0]!='B'||h[1]!='J'||h[2]!=BJ_VERSION) break; /* torn/foreign */
+  if(h[0]!='B'||h[1]!='J'||h[2]<BJ_VERSION_MIN||h[2]>BJ_VERSION)
+   break; /* torn/foreign/unknown version: stop, never guess */
   if(h[3]!=1&&h[3]!=2) break;
   plen=get16(h+4); need=rec_size(plen);
-  if(plen!=(h[3]==1?BJ_STUB_PAYLOAD:BJ_MARK_PAYLOAD)) break;
+  if(plen!=(h[3]==1?BJ_STUB_PAYLOAD:
+            h[2]==1?BJ_MARK_PAYLOAD_V1:BJ_MARK_PAYLOAD)) break;
   if(off+need>existing) break;                     /* torn tail */
   if(get32(h+10)!=chain) break;                    /* chain break */
   crc=bj_crc32(h,BJ_HDR+plen);
@@ -63,7 +66,8 @@ static int scan(babb_journal*j,size_t existing,babb_mark*out,unsigned max,
     m->seq=get32(h+6); m->tick_occ=get64(p); m->tick_commit=get64(p+8);
     m->boot_id=get32(p+16); m->instance=get32(p+20); m->cite=get32(p+24);
     m->cls=p[28];m->phase=p[29];m->stratum=p[30];m->sanctioned=p[31];
-    m->provided_min=get16(p+32); memcpy(m->assoc,p+34,8); m->assoc[7]=0; }
+    m->provided_min=get16(p+32); memcpy(m->assoc,p+34,8); m->assoc[7]=0;
+    m->instance2 = h[2]>=2 ? get32(p+44) : 0; }
    n++; }
   chain=crc; off+=need; recs++;
  }
@@ -74,16 +78,18 @@ unsigned bj_recover(babb_journal*j,size_t existing){
  if(existing>j->cap) existing=j->cap;
  return (unsigned)scan(j,existing,0,0,0);}
 unsigned bj_replay(babb_journal*j,babb_mark*out,unsigned max){
- unsigned n=0; scan(j,j->len,out,max,&n); return n<max?n:max;}
+ unsigned n=0; size_t torn=j->torn_bytes;
+ scan(j,j->len,out,max,&n); j->torn_bytes=torn; /* preserve recovery report */
+ return n<max?n:max;}
 int bj_export_jsonl(babb_journal*j,char*buf,unsigned cap){
  static babb_mark tmp[256]; unsigned n=bj_replay(j,tmp,256),i,used=0;
  for(i=0;i<n;i++){ const babb_mark*m=&tmp[i]; int w;
   w=snprintf(buf+used,cap-used,
    "{\"seq\":%u,\"occ\":%llu,\"commit\":%llu,\"boot\":%u,\"inst\":%u,"
-   "\"cite\":%u,\"cls\":%u,\"phase\":%u,\"stratum\":%u,\"sanc\":%u,"
+   "\"inst2\":%u,\"cite\":%u,\"cls\":%u,\"phase\":%u,\"stratum\":%u,\"sanc\":%u,"
    "\"prov\":%u,\"assoc\":\"%s\"}\n",m->seq,
    (unsigned long long)m->tick_occ,(unsigned long long)m->tick_commit,
-   m->boot_id,m->instance,m->cite,m->cls,m->phase,m->stratum,
+   m->boot_id,m->instance,m->instance2,m->cite,m->cls,m->phase,m->stratum,
    m->sanctioned,m->provided_min,m->assoc);
   if(w<0||(unsigned)w>=cap-used){return -1;} used+=(unsigned)w; }
  return (int)used;}

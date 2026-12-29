@@ -18,7 +18,7 @@ watching. Branch head at staging: `2bc6418`; D-32 staged locally in
 | D-19 six primaries | `babb_class` WORK LEARN TEACH RELATED PAUSE REST |
 | D-21 excess/unused shown | fold `excess_ms`/`unused_ms` |
 | D-22 related counts in work | fold `work_incl_related_ms` |
-| D-23 lap, Mapping B | `babb_lap` atomic pair; gestures are port layer |
+| D-23/D-35 lap, Mapping B | `babb_lap` composite mark; gestures are port layer |
 | D-24 assembly | `babb_assembly` projected, `babb_punch_citing` |
 | D-25/D-26 suspension/disposition | suspend/resume; reported disposition |
 | D-27 REST/BREAK | `babb_rest(sanctioned, provided_min)` |
@@ -43,8 +43,7 @@ watching. Branch head at staging: `2bc6418`; D-32 staged locally in
   undecided (#1). Flash-and-look remains Morgen's.
 
 ## Not yet
-Grid UI, crash-injection/flood probes, record format (owner-deferred),
-capacity/drift measurement, session/day selection UI.
+Capacity/drift measurement on device, session/day selection UI.
 
 ## D-34 binary journal + grid UI (2026-12-29)
 - `port/journal.{h,c}`: binary journal behind core storage interface,
@@ -60,3 +59,24 @@ capacity/drift measurement, session/day selection UI.
   characterization 6 still pass.
 - Remaining: device flash-partition backend for journal (NVS blob or
   raw partition), code list sync, firmware compile/flash on tpad.
+
+## Crash/flood probes (2026-12-29)
+- `tests/test_crash_flood.c`, `make test-probes`: 1,601 cases,
+  15,428 checks, 0 failures, 2 distinct findings (lap pair not
+  pair-or-neither; model rate limit unimplemented). Evidence and
+  capacity table: `docs/05-crash-flood-probes.md`.
+
+## D-35 composite lap/switch + model rate limit (2026-12-29)
+- One LAP mark carries end+begin atomically (`instance` ends,
+  `instance2` begins, `cls` = successor class, same tick); fold
+  handles composite incl. switch class and suspended predecessor.
+- Journal format v2: 48 B mark payload (+instance2), 100 B/pair;
+  v1 records readable (instance2=0), v2 appends on same chain.
+  JSONL gains `inst2`.
+- Model rate limit: rolling `model_rate_per_min` (default 6,
+  0 = mute) on coordinator clock (`babb_set_now`/`babb_submit_at`),
+  loud counted refusals, boundary unaffected.
+- Probes rerun: 1,464 cases, 13,059 checks, 0 failures, 0 findings;
+  pair-or-neither at every lap write boundary and every
+  truncation/corruption offset. Suites: core 20, port 21,
+  characterization 6, journal-grid 35.

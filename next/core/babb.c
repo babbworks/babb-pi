@@ -5,46 +5,106 @@ void babb_init(babb_core *c, uint32_t boot_id, babb_storage storage) {
     memset(c, 0, sizeof *c);
     c->boot_id = boot_id; c->storage = storage;
     c->next_seq = 1; c->next_instance = 1;
+    c->model_rate_per_min = 6; /* designer default */
     c->day_boundary_min = 0;
 }
 
+static const uint8_t lane_bound[LANE_COUNT] = {8, 8, 4, 16, 16, 4};
+static size_t queued_count(const babb_core *c) {
+    size_t n = 0; int lane; size_t i;
+    for (lane = 0; lane < LANE_COUNT; lane++)
+        for (i = 0; i < BABB_QUEUE_PER_LANE; i++)
+            if (c->queue[lane][i].used) n++;
+    return n;
+}
+static size_t lane_queued(const babb_core *c, babb_lane lane) {
+    size_t n = 0, i;
+    for (i = 0; i < BABB_QUEUE_PER_LANE; i++)
+        if (c->queue[lane][i].used) n++;
+    return n;
+}
+void babb_set_now(babb_core *c, uint64_t now_ms) {
+    if (now_ms > c->now_ms) c->now_ms = now_ms; /* monotonic */
+}
+static int model_rate_ok(babb_core *c) {
+    unsigned i, in_window = 0, kept = c->model_stamp_n < 60
+                                      ? c->model_stamp_n : 60;
+    if (!c->model_rate_per_min) return 0; /* 0 = model mute */
+    for (i = 0; i < kept; i++) {
+        uint64_t t = c->model_stamps[i];
+        if (t <= c->now_ms && c->now_ms - t < 60000u) in_window++;
+    }
+    return in_window < c->model_rate_per_min;
+}
+int babb_submit_at(babb_core *c, babb_lane lane, const babb_mark *m,
+                   uint64_t now_ms) {
+    babb_set_now(c, now_ms);
+    return babb_submit(c, lane, m);
+}
 int babb_submit(babb_core *c, babb_lane lane, const babb_mark *m) {
     size_t i;
-    if (c->n_marks >= BABB_MAX_MARKS) { c->refusals++; return -1; }
+    if (lane == LANE_MODEL && !model_rate_ok(c)) {
+        c->refusals++; c->rate_refusals++; return -1; /* loud */
+    }
+    if (lane < 0 || lane >= LANE_COUNT ||
+        c->n_marks + queued_count(c) >= BABB_MAX_MARKS ||
+        lane_queued(c, lane) >= lane_bound[lane]) {
+        c->refusals++; return -1;
+    }
     for (i = 0; i < BABB_QUEUE_PER_LANE; i++)
         if (!c->queue[lane][i].used) {
             c->queue[lane][i].mark = *m;
             c->queue[lane][i].lane = (uint8_t)lane;
             c->queue[lane][i].used = 1;
+            c->queue[lane][i].order = c->next_queue_order++;
+            if (lane == LANE_MODEL)
+                c->model_stamps[c->model_stamp_n++ % 60] = c->now_ms;
             return 0;
         }
     c->refusals++; return -1; /* loud refusal, never silent drop (D-32) */
 }
 
 static int write_one(babb_core *c, babb_mark *m, uint64_t commit) {
-    m->seq = c->next_seq; m->tick_commit = commit; m->boot_id = c->boot_id;
+    /* Reserve seq before stub: a landed stub's gap identity is never
+     * reused by the next mark, even if this write then fails. */
+    m->seq = c->next_seq++; m->tick_commit = commit; m->boot_id = c->boot_id;
     if (c->storage.write_stub &&
         c->storage.write_stub(c->storage.ctx, m->seq, m->tick_occ, m->boot_id))
         return -1;
     if (c->storage.write_mark && c->storage.write_mark(c->storage.ctx, m))
         return -1; /* stub stands: recovers as typed gap (D-32) */
-    c->marks[c->n_marks++] = *m; c->next_seq++;
+    if (c->n_marks >= BABB_MAX_MARKS) return -1;
+    c->marks[c->n_marks++] = *m;
     return 0;
 }
 
 size_t babb_pump(babb_core *c, uint64_t commit) {
-    size_t written = 0; int lane; size_t i;
-    for (lane = 0; lane < LANE_COUNT; lane++)
-        for (i = 0; i < BABB_QUEUE_PER_LANE; i++)
-            if (c->queue[lane][i].used) {
-                babb_mark m = c->queue[lane][i].mark;
-                c->queue[lane][i].used = 0;
-                if (write_one(c, &m, commit) == 0) {
-                    written++;
-                    if (lane == LANE_BOUNDARY) c->tray_seq = m.seq;
+    size_t written = 0;
+    babb_set_now(c, commit);
+    for (;;) {
+        int lane; size_t i, best_i = 0; int found = 0;
+        /* Re-scan lanes after every intention: a boundary intention
+         * submitted during a lower-lane write pre-empts the rest of
+         * that lane (never mid-intention). FIFO within a lane. */
+        for (lane = 0; lane < LANE_COUNT && !found; lane++) {
+            uint32_t best_order = UINT32_MAX;
+            for (i = 0; i < BABB_QUEUE_PER_LANE; i++)
+                if (c->queue[lane][i].used &&
+                    c->queue[lane][i].order < best_order) {
+                    best_order = c->queue[lane][i].order;
+                    best_i = i; found = 1;
                 }
+            if (found) {
+                babb_mark m = c->queue[lane][best_i].mark;
+                c->queue[lane][best_i].used = 0;
+                if (write_one(c, &m, commit) != 0)
+                    return written; /* stop: preserve remaining queue/order */
+                written++;
+                if (lane == LANE_BOUNDARY) c->tray_seq = m.seq;
             }
-    return written;
+        }
+        if (!found) return written;
+    }
 }
 
 static babb_mark mk(babb_class cls, babb_phase ph, uint64_t occ) {
@@ -52,11 +112,21 @@ static babb_mark mk(babb_class cls, babb_phase ph, uint64_t occ) {
     m.cls = (uint8_t)cls; m.phase = (uint8_t)ph;
     m.stratum = BABB_ENACTED; m.tick_occ = occ; return m;
 }
+static int mark_present(const babb_core *c, size_t from, uint8_t phase,
+                        uint32_t instance, uint64_t occ) {
+    size_t i;
+    for (i = from; i < c->n_marks; i++)
+        if (c->marks[i].phase == phase && c->marks[i].instance == instance &&
+            c->marks[i].tick_occ == occ) return 1;
+    return 0;
+}
 static uint32_t begin_common(babb_core *c, babb_mark m, uint64_t commit) {
+    size_t from = c->n_marks;
     m.instance = c->next_instance++;
     if (babb_submit(c, LANE_BOUNDARY, &m)) return 0;
     babb_pump(c, commit);
-    return m.instance;
+    return mark_present(c, from, BABB_BEGIN, m.instance, m.tick_occ)
+               ? m.instance : 0;
 }
 uint32_t babb_punch_begin(babb_core *c, babb_class cls, uint64_t occ, uint64_t commit) {
     return begin_common(c, mk(cls, BABB_BEGIN, occ), commit);
@@ -74,9 +144,11 @@ uint32_t babb_punch_citing(babb_core *c, babb_class cls, uint32_t assembly_seq,
 }
 static int simple(babb_core *c, babb_phase ph, uint32_t inst,
                   uint64_t occ, uint64_t commit, babb_lane lane) {
-    babb_mark m = mk(BABB_WORK, ph, occ); m.instance = inst;
+    babb_mark m = mk(BABB_WORK, ph, occ); size_t from = c->n_marks;
+    m.instance = inst;
     if (babb_submit(c, lane, &m)) return -1;
-    babb_pump(c, commit); return 0;
+    babb_pump(c, commit);
+    return mark_present(c, from, (uint8_t)ph, inst, occ) ? 0 : -1;
 }
 int babb_punch_end(babb_core *c, uint32_t inst, uint64_t occ, uint64_t commit) {
     return simple(c, BABB_END, inst, occ, commit, LANE_BOUNDARY);
@@ -89,21 +161,28 @@ int babb_resume(babb_core *c, uint32_t inst, uint64_t occ, uint64_t commit) {
 }
 uint32_t babb_lap(babb_core *c, uint32_t inst, babb_class cls,
                   uint64_t occ, uint64_t commit) {
-    /* Atomic pair: both queued before pump, same occurrence tick. */
-    babb_mark end = mk(BABB_WORK, BABB_END, occ); end.instance = inst;
-    babb_mark beg = mk(cls, BABB_BEGIN, occ); beg.instance = c->next_instance++;
-    if (babb_submit(c, LANE_BOUNDARY, &end)) return 0;
-    if (babb_submit(c, LANE_BOUNDARY, &beg)) return 0;
+    /* D-35: one composite mark. Stub+mark is the only write pair, so
+     * power death yields the whole lap or a typed gap -- never the
+     * end alone. cls/sanctioned/provided/assoc describe successor. */
+    babb_mark m = mk(cls, BABB_LAP, occ); size_t from = c->n_marks;
+    m.instance = inst; m.instance2 = c->next_instance++;
+    if (babb_submit(c, LANE_BOUNDARY, &m)) return 0;
     babb_pump(c, commit);
-    return beg.instance;
+    return mark_present(c, from, BABB_LAP, inst, occ) ? m.instance2 : 0;
 }
 uint32_t babb_assembly(babb_core *c, babb_class cls, const char *assoc) {
     babb_mark m = mk(cls, BABB_ASSEMBLY, 0);
     m.stratum = BABB_PROJECTED; /* plan, never promotes itself (D-24) */
     if (assoc) strncpy(m.assoc, assoc, sizeof m.assoc - 1);
+    size_t from = c->n_marks, i;
     if (babb_submit(c, LANE_ASSEMBLY, &m)) return 0;
     babb_pump(c, 0);
-    return c->marks[c->n_marks - 1].seq;
+    for (i = from; i < c->n_marks; i++)
+        if (c->marks[i].phase == BABB_ASSEMBLY &&
+            c->marks[i].stratum == BABB_PROJECTED &&
+            strcmp(c->marks[i].assoc, m.assoc) == 0)
+            return c->marks[i].seq;
+    return 0;
 }
 int babb_tray_facet(babb_core *c, const char *assoc, uint16_t provided_min) {
     babb_mark m;
@@ -111,8 +190,13 @@ int babb_tray_facet(babb_core *c, const char *assoc, uint16_t provided_min) {
     m = mk(BABB_WORK, BABB_FACET, 0); m.cite = c->tray_seq;
     m.provided_min = provided_min;
     if (assoc) strncpy(m.assoc, assoc, sizeof m.assoc - 1);
-    if (babb_submit(c, LANE_ASSEMBLY, &m)) return -1;
-    babb_pump(c, 0); return 0;
+    { size_t from = c->n_marks, i;
+      if (babb_submit(c, LANE_ASSEMBLY, &m)) return -1;
+      babb_pump(c, 0);
+      for (i = from; i < c->n_marks; i++)
+          if (c->marks[i].phase == BABB_FACET &&
+              c->marks[i].cite == m.cite) return 0;
+      return -1; }
 }
 void babb_tray_close(babb_core *c) { c->tray_seq = 0; }
 int babb_disposition(babb_core *c, uint32_t inst, uint64_t eff, uint64_t commit) {
@@ -145,6 +229,23 @@ void babb_fold(const babb_core *c, uint64_t eval, babb_totals *out) {
             t->accum += m->tick_occ - t->seg_start; t->state = 1;
         } else if (t && m->phase == BABB_RESUME && t->state == 1) {
             t->seg_start = m->tick_occ; t->state = 0;
+        } else if (m->phase == BABB_LAP) {
+            /* End instance, begin instance2, same tick (D-35). */
+            if (t && t->state != 2) {
+                if (t->state == 0) t->accum += m->tick_occ - t->seg_start;
+                t->state = 2; t->last_end = m->tick_occ;
+            }
+            if (m->instance2 && ni < 128) {
+                inst_t *u = NULL;
+                for (j = 0; j < ni; j++)
+                    if (inst[j].id == m->instance2) u = &inst[j];
+                if (!u) {
+                    u = &inst[ni++]; u->id = m->instance2; u->cls = m->cls;
+                    u->seg_start = m->tick_occ; u->first_begin = m->tick_occ;
+                    u->provided_min = m->provided_min;
+                    u->sanctioned = m->sanctioned;
+                }
+            }
         } else if (t && (m->phase == BABB_END || m->phase == BABB_DISPOSITION)
                    && t->state != 2) {
             if (t->state == 0) t->accum += m->tick_occ - t->seg_start;
