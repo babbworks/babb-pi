@@ -39,7 +39,7 @@ int main(void){
     o.kind=G_L1;o.tick_occ=0;o.tick_commit=400; app_gesture(&a,&o);
     CHECK(a.running&&a.running_cls==BABB_WORK);
     o.kind=G_L1;o.tick_occ=60000;o.tick_commit=60400; app_gesture(&a,&o); /* lap */
-    CHECK(c.n_marks==3);
+    CHECK(c.n_marks==2&&c.marks[1].phase==BABB_LAP); /* D-35 composite */
     o.kind=G_R1;o.tick_occ=120000;o.tick_commit=120400; app_gesture(&a,&o);
     CHECK(a.suspended&&!a.running);
     o.kind=G_L2;o.tick_occ=180000;o.tick_commit=180400; app_gesture(&a,&o);

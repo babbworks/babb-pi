@@ -123,7 +123,8 @@ int main(void) {
     { babb_mark m; int i, refused = 0; memset(&m, 0, sizeof m);
       m.phase = BABB_FACET;
       for (i = 0; i < BABB_QUEUE_PER_LANE + 3; i++)
-          if (babb_submit(&c, LANE_MODEL, &m)) refused++;
+          if (babb_submit_at(&c, LANE_MODEL, &m, (uint64_t)i * 10000u))
+              refused++; /* spaced: lane bound, not rate limit */
       CHECK(refused == 3 && c.refusals == 3, "overflow loud refusal"); }
 
     /* Today framing (D-28). */
