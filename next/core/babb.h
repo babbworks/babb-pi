@@ -7,6 +7,10 @@
  * Not standardized STREAM wire format; profile-first (D-31). */
 #ifndef BABB_H
 #define BABB_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 #include <stddef.h>
 
@@ -126,4 +130,7 @@ typedef struct {
 void babb_fold(const babb_core *c, uint64_t eval_tick, babb_totals *out);
 /* Today framing (D-28): is wall minute-of-day inside declared day? */
 int babb_is_today(const babb_core *c, int minute_of_day, int day_offset);
+#ifdef __cplusplus
+}
+#endif
 #endif

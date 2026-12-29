@@ -6,6 +6,10 @@
  * device); appends only ever extend len. */
 #ifndef JOURNAL_H
 #define JOURNAL_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "../core/babb.h"
 #define BJ_VERSION 2       /* written version; v1 records readable */
 #define BJ_VERSION_MIN 1
@@ -54,4 +58,7 @@ unsigned bj_replay(babb_journal *j, babb_mark *out, unsigned max);
 /* JSONL export of recovered marks; bytes or -1 if cap insufficient. */
 int bj_export_jsonl(babb_journal *j, char *buf, unsigned cap);
 uint32_t bj_crc32(const uint8_t *p, size_t n);
+#ifdef __cplusplus
+}
+#endif
 #endif

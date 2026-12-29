@@ -26,6 +26,10 @@
  * Spec: docs/06-device-journal-backend.md. */
 #ifndef FLASH_JOURNAL_H
 #define FLASH_JOURNAL_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "journal.h"
 
 /* Block device: byte-addressed raw flash. All return 0 on success.
@@ -72,4 +76,7 @@ unsigned bjf_capacity_marks(const babb_journal_flash *j);
 /* Erase the whole journal partition and reset. Explicit owner
  * action only; destroys journal history, touches nothing else. */
 int bjf_format(babb_journal_flash *j);
+#ifdef __cplusplus
+}
+#endif
 #endif

@@ -6,6 +6,10 @@
  * BOTH_HOLD confirm prefix as-is. Confirm attaches assoc via tray. */
 #ifndef GRID_H
 #define GRID_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "gesture.h"
 #define GRID_COLS 6
 #define GRID_MAX_CODES 64
@@ -29,4 +33,7 @@ typedef struct {
 } grid_view;
 void grid_view_build(const babb_grid*g,grid_view*out);
 extern const char grid_chars[];
+#ifdef __cplusplus
+}
+#endif
 #endif

@@ -2,6 +2,10 @@
  * date/time, running/suspended, totals. Pixels are port's job. */
 #ifndef VIEW_H
 #define VIEW_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "../core/babb.h"
 typedef struct {
     char line_date[24];   /* "2026-12-29" or "-- no anchor --" */
@@ -19,4 +23,7 @@ void view_build(const babb_core *c, uint64_t eval_tick,
                 int minute_of_day, int day_offset,
                 const char *state_override, babb_view *out);
 const char *babb_class_name(int cls);
+#ifdef __cplusplus
+}
+#endif
 #endif

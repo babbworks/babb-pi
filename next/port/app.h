@@ -4,6 +4,10 @@
  * both1 home/grid (tray close), both-hold session end/lock. */
 #ifndef APP_H
 #define APP_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "../core/babb.h"
 #include "gesture.h"
 #include "grid.h"
@@ -32,4 +36,7 @@ void app_gesture(babb_app *a, const gesture *g);
  * Returns bytes written or -1. Anchor: host wall minute + source. */
 int app_usb_anchor(babb_app *a, uint64_t occ, uint64_t commit, int wall_minute);
 int app_export_jsonl(const babb_app *a, char *buf, unsigned cap);
+#ifdef __cplusplus
+}
+#endif
 #endif
