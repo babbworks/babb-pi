@@ -72,8 +72,14 @@ Start here if you are picking this up cold:
    what is still proposal.
 7. [`docs/open-questions.md`](docs/open-questions.md) — the live threads.
 8. [`docs/naming.md`](docs/naming.md) — the seven near-names and what each is.
-9. [`docs/proposals/`](docs/proposals/) — candidates to react to. Nothing in
-   this folder is decided.
+9. [`docs/proposals/babb-bundy-first-device.md`](docs/proposals/babb-bundy-first-device.md)
+   — Babb's first device: genesis and Bundy Clock, with GEN Spec 2 mapping
+   and probe evidence.
+10. [`docs/recording.md`](docs/recording.md) and [`registers/`](registers/)
+    — how everything arising is recorded; evidence registers (OBS, DEV,
+    REL, FND, IDEA, EXP).
+11. [`docs/proposals/`](docs/proposals/) — candidates to react to. Nothing in
+    this folder is decided.
 
 ## What is deliberately not in this repo
 
@@ -86,6 +92,9 @@ Start here if you are picking this up cold:
 
 - New synthesis goes in `docs/` once it's reacted to; candidate synthesis goes
   in `docs/proposals/`.
+- Everything arising — issues, insights, ideas, observations — is recorded
+  same-day per [`docs/recording.md`](docs/recording.md); evidence lives in
+  [`registers/`](registers/), work in GitHub issues.
 - Owner decisions get logged in `docs/decisions.md` with their date.
 - When the dialogue retires an idea, strike it in place with a date and a reason;
   do not delete.

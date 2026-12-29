@@ -75,6 +75,31 @@ good"*).
 Status: **owner-aligned** (follows D-05, D-07; superpowers brainstorming gate).
 > Covers code, specs, protocol artifacts, pitch copy, roadmaps-as-plans.
 
+### D-14 · 2026-12-27 — Experimental first-device preview authorized and working
+Status: **owner-confirmed on device.**
+> The LilyGO T-QT Pro preview (`firmware/preview/`, branch
+> `design/babb-bundy-clock`) — Babb home screen and Bundy counting clock — is
+> working well in hand: "our little initial babb experience of a counting
+> clock and homescreen with Babb etc is working well, just a very simple
+> beginning but lots more planned." This is a scoped exception to D-13 for an
+> experimental preview; it is not a product approval and not a STREAM /
+> GEN Spec 2 conformance claim. See OBS-001, DEV-001, REL-001 in
+> `registers/`.
+
+### D-15 · 2026-12-28 — Fresh slate: strongest Babb for T-QT Pro now; recording system installed
+Status: **owner direction.**
+> Build Babb as best and as strong as possible now for deployment to the
+> T-QT Pro as a stable, living example of the operating vision, anticipating
+> countless future devices in the seams without letting anticipation slow
+> the living example. Zero in on clock functionality and time-recording
+> precision. The device will get its own power source and function as a
+> personal, pocketable device. Recording of everything arising — issues,
+> tasks, insights, ideas, observations — imitates and transcends the
+> thoroughness developed for the STREAM standard; owner tapped "Install the
+> recording system as proposed" (2026-12-28). See `docs/recording.md`.
+> The on-device record-format choice (IDEA-001) remains deferred, not
+> decided.
+
 ---
 
 ## Proposals pending (assistant, owner has not confirmed)

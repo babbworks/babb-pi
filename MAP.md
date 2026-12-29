@@ -1,19 +1,19 @@
 # MAP — Where Babb's parts live
 
 One page so the question *"where's the Babb AI project?"* has a direct answer.
-Updated 2026-12-06.
+Updated 2026-12-28.
 
 ## The conception (this repo)
 
 | Repo | Role |
 |---|---|
-| `github.com/babbworks/babbs` | **Design home for Babb Personal Intelligence.** Brainstorm archive. Nothing built here. |
+| `github.com/babbworks/babb-pi` | **Design home and first-device codebase for Babb Personal Intelligence.** Design archive, recording system (`docs/recording.md`, `registers/`), and the experimental T-QT Pro preview in `firmware/preview/` (owner-confirmed working 2026-12-27; not a product or STREAM conformance claim). |
 
 ## The protocol / waist
 
 | Repo | Role |
 |---|---|
-| `github.com/babbworks/stream` | **Working Rust kernel** that implements the append-only act-log at Babb's narrow middle. 64 verbs (adopted from ZAKO), phases on the type byte, canonical JSON payloads, chain-hashed seals, `no_std` target for microcontrollers, WASM for the browser. `main` at `588886f` as of 2026-12-01. |
+| `github.com/babbworks/stream` | **Working Rust kernel** that implements the append-only act-log at Babb's narrow middle. Gen-spec-2 adopted 2026-12-18 (128 positions); see that repo for current heads — do not trust a commit pinned here. |
 | `github.com/babbworks/bitpads` + `bitpads-standard` | The compact wire protocol family that preceded STREAM; still the source of the Universal Domain archetypes referenced by STREAM's account-pair codebook. |
 | `github.com/babbworks/bitledger` + `bitledger-standard` | Double-entry / conservation-invariant protocol. BitLedger's balance-preserving property is referenced by STREAM's domain=00 (Financial) and in Books views. |
 
