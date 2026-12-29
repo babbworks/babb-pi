@@ -78,7 +78,13 @@ Start here if you are picking this up cold:
 10. [`docs/recording.md`](docs/recording.md) and [`registers/`](registers/)
     — how everything arising is recorded; evidence registers (OBS, DEV,
     REL, FND, IDEA, EXP).
-11. [`docs/proposals/`](docs/proposals/) — candidates to react to. Nothing in
+11. Foundation proposals (2026-12-28/29, owner-liked direction, not adopted):
+    [`babb-gen-spec-weld.md`](docs/proposals/babb-gen-spec-weld.md) — gen-spec-2
+    welded with Babb's needs, section by section;
+    [`time-lenses-stocktake.md`](docs/proposals/time-lenses-stocktake.md);
+    [`master-lens-exploration.md`](docs/proposals/master-lens-exploration.md);
+    [`kernel-primitives-rehearsal.md`](docs/proposals/kernel-primitives-rehearsal.md).
+12. [`docs/proposals/`](docs/proposals/) — candidates to react to. Nothing in
     this folder is decided.
 
 ## What is deliberately not in this repo
