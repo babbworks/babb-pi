@@ -140,6 +140,21 @@ Status: **proposal**; local-only until owner pushes / edits GitHub settings.
 
 ---
 
+### D-16 — Punched, reported, planned time accepted; three primitives affirmed direction
+
+Date: 2026-12-29. Owner words: "yes punched, reported and planned time
+accepted. reported time to make up for a missed punched time makes sense
+of course. otherwise these three primities, other points and the one
+expression look good."
+Status: **owner-affirmed direction**, not adopted design. Reported time
+is accepted labelled as reported, never disguised as punched; this
+settles weld decision 4 (accept-and-label). Three primitives (Mark,
+Coordinate, Declared Fold) + one expression in
+`docs/proposals/babb-working-statement.md`; potential gen-spec-2
+adjustments tracked in `registers/gen-spec-2-adjustments.md`.
+
+---
+
 ## Retired / Superseded
 
 *(none yet)*
