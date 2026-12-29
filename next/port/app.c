@@ -1,8 +1,12 @@
 #include "app.h"
 #include <string.h>
 #include <stdio.h>
+static const char *default_codes[]={"01","02","07","12","G","BB","BK","G-07","BB-12"};
 void app_init(babb_app *a,babb_core *core){ memset(a,0,sizeof *a);
-    a->core=core; a->mode=APP_NORMAL; a->session_open=1; }
+    a->core=core; a->mode=APP_NORMAL; a->session_open=1;
+    grid_init(&a->grid,default_codes,9); }
+void app_set_codes(babb_app *a,const char *const *codes,unsigned n){
+    grid_init(&a->grid,codes,n); }
 static void begin_cls(babb_app *a,babb_class cls,const gesture *g){
     if(a->running && a->running_cls==(int)cls)
         a->running=babb_lap(a->core,a->running,cls,g->tick_occ,g->tick_commit);
@@ -13,6 +17,14 @@ static void begin_cls(babb_app *a,babb_class cls,const gesture *g){
 }
 void app_gesture(babb_app *a,const gesture *g){
     if(a->mode==APP_LOCKED){ if(g->kind==G_BOTH_HOLD) a->mode=APP_NORMAL; return; }
+    if(a->mode==APP_GRID){
+        grid_gesture(&a->grid,g->kind);
+        if(a->grid.result==GRID_CONFIRMED){
+            babb_tray_facet(a->core,a->grid.selected,0); /* D-29 tray */
+            a->mode=APP_NORMAL;
+        } else if(a->grid.result==GRID_CANCELLED) a->mode=APP_NORMAL;
+        return;
+    }
     if(a->mode==APP_REST_SELECT){
         /* L1 regular REST, R1 BREAK sanctioned (D-27); span via tray facet */
         int sanctioned = (g->kind==G_R1);
@@ -37,7 +49,12 @@ void app_gesture(babb_app *a,const gesture *g){
             a->suspended=a->running; a->running=0;
         } break;
     case G_RHOLD: a->mode=APP_REST_SELECT; a->rest_occ=g->tick_occ; break;
-    case G_BOTH1: babb_tray_close(a->core); a->mode=APP_HOME; break;
+    case G_BOTH1: /* home/grid: open code grid for tray facet */
+        { char keep[GRID_MAX_CODES][GRID_CODE_LEN]; unsigned n=a->grid.n_codes,i;
+          for(i=0;i<n;i++) memcpy(keep[i],a->grid.codes[i],GRID_CODE_LEN);
+          grid_init(&a->grid,0,0); a->grid.n_codes=n;
+          for(i=0;i<n;i++) memcpy(a->grid.codes[i],keep[i],GRID_CODE_LEN); }
+        a->mode=APP_GRID; break;
     case G_BOTH_HOLD: babb_tray_close(a->core);
         a->session_open=0; a->mode=APP_LOCKED; break;
     default: break;

@@ -5,10 +5,14 @@ test: tests/test_babb
 tests/test_babb: core/babb.c core/babb.h tests/test_babb.c
 	$(CC) $(CFLAGS) -o $@ core/babb.c tests/test_babb.c
 clean:
-	rm -f tests/test_babb
+	rm -f tests/test_babb tests/test_port tests/test_characterization tests/test_journal_grid
 test-port: tests/test_port tests/test_characterization
 	./tests/test_port && ./tests/test_characterization
-tests/test_port: core/babb.c port/gesture.c port/view.c port/app.c port/storage_file.c tests/test_port.c
-	$(CC) $(CFLAGS) -o $@ core/babb.c port/gesture.c port/view.c port/app.c port/storage_file.c tests/test_port.c
-tests/test_characterization: core/babb.c port/app.c tests/test_characterization.c
-	$(CC) $(CFLAGS) -o $@ core/babb.c port/app.c tests/test_characterization.c
+tests/test_port: core/babb.c port/gesture.c port/view.c port/app.c port/grid.c port/storage_file.c tests/test_port.c
+	$(CC) $(CFLAGS) -o $@ core/babb.c port/gesture.c port/view.c port/app.c port/grid.c port/storage_file.c tests/test_port.c
+tests/test_characterization: core/babb.c port/app.c port/grid.c tests/test_characterization.c
+	$(CC) $(CFLAGS) -o $@ core/babb.c port/app.c port/grid.c tests/test_characterization.c
+test-journal-grid: tests/test_journal_grid
+	./tests/test_journal_grid
+tests/test_journal_grid: core/babb.c port/journal.c port/grid.c port/app.c port/gesture.c tests/test_journal_grid.c
+	$(CC) $(CFLAGS) -o $@ core/babb.c port/journal.c port/grid.c port/app.c port/gesture.c tests/test_journal_grid.c

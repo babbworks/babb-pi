@@ -337,6 +337,14 @@ mechanism; claim pinned inputs. Status: **owner decision.**
 
 ---
 
+### D-34 — Binary journal on device, JSONL export; grid UI yes
+
+Date: 2026-12-29. Owner chose binary journal + JSONL export
+(settles issue #10 / IDEA-001) and directed grid UI coding.
+Status: **owner decision.**
+
+---
+
 ## Retired / Superseded
 
 *(none yet)*

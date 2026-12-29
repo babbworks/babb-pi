@@ -45,3 +45,18 @@ watching. Branch head at staging: `2bc6418`; D-32 staged locally in
 ## Not yet
 Grid UI, crash-injection/flood probes, record format (owner-deferred),
 capacity/drift measurement, session/day selection UI.
+
+## D-34 binary journal + grid UI (2026-12-29)
+- `port/journal.{h,c}`: binary journal behind core storage interface,
+  versioned records, stub-first, CRC32 integrity chain, torn-write
+  recovery to last good, capacity accounting, JSONL export.
+  Spec: `docs/04-binary-journal-format.md`.
+- `port/grid.{h,c}`: character-grid + prefix-search code selection,
+  128x128 view model; both-single opens grid, confirm attaches assoc
+  via tray facet. Wired into app + firmware draw.
+- Tests: `make test-journal-grid` 30 checks (crash-after-stub gap,
+  torn tail, corruption stop, capacity refusal, grid nav/confirm/
+  cancel/backspace, app tray integration). Core 20, port 21,
+  characterization 6 still pass.
+- Remaining: device flash-partition backend for journal (NVS blob or
+  raw partition), code list sync, firmware compile/flash on tpad.

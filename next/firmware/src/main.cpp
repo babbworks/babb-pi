@@ -9,6 +9,7 @@ extern "C" {
 #include "../../port/gesture.h"
 #include "../../port/view.h"
 #include "../../port/app.h"
+#include "../../port/grid.h"
 }
 #include "storage_nvs.h"
 static TFT_eSPI tft;
@@ -16,6 +17,14 @@ static babb_core core; static babb_app app; static gesture_classifier gc;
 static int wall_minute=-1; static char date_str[24]="", time_str[16]="";
 static uint64_t mono_ms(){ return (uint64_t)esp_timer_get_time()/1000; }
 static void draw(){
+    if(app.mode==APP_GRID){ grid_view gv; grid_view_build(&app.grid,&gv);
+        tft.fillScreen(TFT_BLACK); tft.setTextColor(TFT_WHITE,TFT_BLACK);
+        tft.setTextDatum(MC_DATUM);
+        tft.drawString(gv.line_title,64,14,2);
+        tft.drawString(gv.line_prefix,64,32,2);
+        for(int i=0;i<3;i++) tft.drawString(gv.line_cand[i],64,50+i*14,2);
+        for(int r=0;r<3;r++) tft.drawString(gv.line_grid[r],64,96+r*12,1);
+        return; }
     babb_view v;
     const char *ov = app.mode==APP_REST_SELECT ? "REST? L=rest R=BREAK"
                    : app.mode==APP_LOCKED ? "locked both-hold" : 0;

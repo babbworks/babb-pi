@@ -6,7 +6,8 @@
 #define APP_H
 #include "../core/babb.h"
 #include "gesture.h"
-typedef enum { APP_NORMAL=0, APP_REST_SELECT, APP_HOME, APP_LOCKED } app_mode;
+#include "grid.h"
+typedef enum { APP_NORMAL=0, APP_REST_SELECT, APP_HOME, APP_LOCKED, APP_GRID } app_mode;
 typedef struct {
     babb_core *core;
     uint32_t running;      /* current instance, 0 none */
@@ -15,8 +16,10 @@ typedef struct {
     app_mode mode;
     uint64_t rest_occ;     /* latched REST selection occurrence */
     int session_open;
+    babb_grid grid;
 } babb_app;
 void app_init(babb_app *a, babb_core *core);
+void app_set_codes(babb_app *a, const char *const *codes, unsigned n);
 /* Handle committed gesture; occurrence tick is boundary (D-32). */
 void app_gesture(babb_app *a, const gesture *g);
 /* USB anchor/export stub: anchor mark + JSONL export to buffer.
