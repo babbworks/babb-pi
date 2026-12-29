@@ -34,7 +34,7 @@ int storage_flash_open(babb_journal_flash *j)
     dev.write = fl_write;
     dev.erase = fl_erase;
     dev.size = part ? part->size : 0;
-    dev.sector = part ? part->erase_size : 4096;
+    dev.sector = 4096;
     bjf_init(j, dev);
     if (!part) return -1;
     return bjf_recover(j) < 0 ? -1 : 0;
