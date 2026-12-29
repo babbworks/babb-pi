@@ -155,6 +155,18 @@ adjustments tracked in `registers/gen-spec-2-adjustments.md`.
 
 ---
 
+### D-17 — Board topology: root Babb board + child boards
+
+Date: 2026-12-29. Owner chose: "Root Babb board + child boards per
+device/concern" (over one board with device principals; park offered).
+Status: **owner decision, direction adopted for design**; implementation
+not yet built. Staging concession: genesis creates root plus exactly one
+child (this T-QT Pro); concern boards only when a concern earns one.
+Settles weld decision 1; GS2-016 reconcile shape follows (many boards +
+contact).
+
+---
+
 ## Retired / Superseded
 
 *(none yet)*
