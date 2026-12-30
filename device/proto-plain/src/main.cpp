@@ -8,6 +8,7 @@
 #include "storage_flash.h"
 extern "C" {
 #include "logbook.h"
+#include "stamp.h"
 #include "name.h"
 #include "menu.h"
 #include "records.h"
@@ -72,7 +73,7 @@ RTC_NOINIT_ATTR static int zone_min;
 static int lit = 1;
 static const uint16_t BLUE_ = 0x445F, PURPLE_ = 0xBB3F, TAB_ = 0x39E7, GREEN_ = 0x564F;
 static const uint16_t AMBER_ = 0xFD20; /* rest counting down; blue is LEARN */
-static const char *const KIND_TAB[] = {"WORK", "TEACH", "LEARN"};
+static const char *const KIND_TAB[] = {"WORK", "TEACH", "LEARN", "RELATED", "TRAVEL"};
 
 static uint64_t uptime_ms() { return esp_timer_get_time() / 1000; }
 static void backlight(int on) { lit = on; digitalWrite(TFT_BL, on ? LOW : HIGH); }
@@ -229,6 +230,17 @@ static void end_dot(int x, int filled, int told) {
 static void wedge(int cx, int cy, plain_kind k, int u, int tint = -1) {
     static const int W[4] = {1, 3, 5, 7}, H[4] = {1, 2, 2, 2};
     int y = cy - 7 * u / 2;
+    uint16_t plain_ink = tint >= 0 ? (uint16_t)tint : TFT_WHITE;
+    if (k == K_RELATED) { /* a hollow ring */
+        int d = 7 * u - 1;
+        disc(cx - d / 2, cy - d / 2, d, plain_ink);
+        disc(cx - d / 2 + 2 * u, cy - d / 2 + 2 * u, d - 4 * u, TFT_BLACK);
+        return;
+    }
+    if (k == K_TRAVEL) { /* a wedge pointing on */
+        fb.fillTriangle(cx - 3 * u, y, cx - 3 * u, y + 7 * u - 1, cx + 4 * u - 1, cy, plain_ink);
+        return;
+    }
     for (int i = 0; i < 4; i++) {
         int r = k == K_LEARN ? 3 - i : i;
         fb.fillRect(cx - W[r] * u / 2, y, W[r] * u, H[r] * u,
@@ -287,6 +299,8 @@ static void paused_head() {
 static void item_name(char *t, size_t cap, map_item it) {
     switch (it.op) {
     case OP_KIND: snprintf(t, cap, "%s", KIND_TAB[it.kind]); break;
+    case OP_QUICK_REST: snprintf(t, cap, "REST %u", it.minutes); break;
+    case OP_QUICK_BREAK: snprintf(t, cap, "BREAK %u", it.minutes); break;
     case OP_RESUME_AS: snprintf(t, cap, "TO %s", KIND_TAB[it.kind]); break;
     case OP_PAUSE_LONG: case OP_REST_LONG: snprintf(t, cap, "HOW LONG"); break;
     case OP_PAUSE_BREAK: case OP_BREAK: snprintf(t, cap, "BREAK"); break;
@@ -308,10 +322,53 @@ static void draw_sheet_list() {
         if (i == sheet.at) fb.fillRect(0, y, 128, 20, TAB_);
         item_name(t, sizeof t, sheet.items[i]);
         centred(y + 3, t);
+        if (sheet.items[i].op == OP_KIND) {
+            if (sheet.items[i].kind == K_WORK) disc(5, y + 3, 13, TFT_WHITE);
+            else wedge(11, y + 10, (plain_kind)sheet.items[i].kind, 2);
+        }
         y += 20;
     }
     if (first + 4 < sheet.n) fb.fillTriangle(56, 111, 72, 111, 64, 120, TFT_WHITE);
     tab("OK", 0); tab("NEXT", 1);
+}
+
+static void draw();
+
+/* For three seconds after an entry: what was written, as STREAM names it, and
+ * its two header bytes as Braille cells. */
+#define STAMP_MS 3000u
+static stamp_t stamps[2];
+static int stamp_count, stamp_show;
+static uint32_t stamp_since;
+static size_t stamped; /* entries already looked at */
+
+static void cell(int x, uint8_t byte) {
+    for (int n = 0; n < 8; n++) { /* dot n+1 is bit n: 1 2 3 and 7 left, 4 5 6 and 8 right */
+        int col = n == 3 || n == 4 || n == 5 || n == 7;
+        int row = n < 6 ? n % 3 : 3;
+        if (byte & (1 << n)) fb.fillRect(x + col * 5, 1 + row * 5, 4, 4, TFT_WHITE);
+        else fb.fillRect(x + col * 5 + 1, 2 + row * 5, 2, 2, TAB_);
+    }
+}
+
+static void draw_stamp() {
+    const stamp_t &s = stamps[stamp_show];
+    fb.fillRect(0, 0, 128, 22, TFT_BLACK);
+    for (int i = 0; s.verb[i]; i++) letter(i * 11, 4, s.verb[i], TFT_WHITE);
+    cell(106, s.b1);
+    cell(119, s.b2);
+}
+
+static void stamp_tick(int home) {
+    if (home && lg.core.n_marks != stamped) {
+        int n = stamp_of(&lg, stamped, stamps);
+        stamped = lg.core.n_marks;
+        if (n > 0) { stamp_count = n; stamp_show = 0; stamp_since = millis(); draw(); }
+    }
+    if (!stamp_count) return;
+    uint32_t gone = millis() - stamp_since;
+    if (gone >= STAMP_MS) { stamp_count = 0; draw(); }
+    else if (stamp_count == 2 && !stamp_show && gone >= STAMP_MS / 2) { stamp_show = 1; draw(); }
 }
 
 static void face_save();
@@ -518,7 +575,7 @@ static void kind_badge(plain_kind k, int moving) {
         if (pulse == P_SWELL) level = 1 - 0.65f * (0.5f - 0.5f * cosf(frac * 6.2831853f));
     }
     if (k == K_WORK) disc(2, 5, 13, shade(TFT_WHITE, level));
-    else wedge(8, 11, k, 2, shade(k == K_TEACH ? PURPLE_ : BLUE_, level));
+    else wedge(8, 11, k, 2, shade(k == K_TEACH ? PURPLE_ : k == K_LEARN ? BLUE_ : TFT_WHITE, level));
 }
 
 static void face(int started, int start_told, int ended, int end_told) {
@@ -552,7 +609,7 @@ static void face(int started, int start_told, int ended, int end_told) {
             disc(96 + (int)(28 * sinf(a)) - r, DOT_Y + 32 - (int)(28 * cosf(a)) - r, 2 * r + 1, TFT_WHITE);
         }
     }
-    uint16_t on_fill = by_digits && p.kind != K_WORK ? ink : TFT_BLACK;
+    uint16_t on_fill = by_digits && ink != TFT_WHITE ? ink : TFT_BLACK;
     uint16_t on_black = by_digits ? ink : TFT_WHITE;
     digits(32, h, started ? on_fill : on_black);
     digits(96, m, ended ? on_fill : on_black);
@@ -586,8 +643,13 @@ static void draw_log() {
         }
     }
     face(started, start_told, ended, end_told);
-    if (!failed_at && !asking && !sheet.open && (p.state != ST_PAUSED || ended))
+    if (!failed_at && !asking && !sheet.open && (p.state != ST_PAUSED || ended)) {
         kind_badge(p.kind, !ended);
+        if (p.state == ST_IN && !ended) { /* the space beside it names the record */
+            fb.fillRect(20, 2, (int)strlen(KIND_TAB[p.kind]) * 12 + 2, 18, TFT_BLACK);
+            text(22, 4, KIND_TAB[p.kind]);
+        }
+    }
     if (started) stamp_at(1, 90, start_ms, DIM_);
     if (ended) stamp_at(69, 90, end_ms, DIM_);
     if (failed_at) head(note_word);
@@ -595,6 +657,7 @@ static void draw_log() {
         stamp_at(69, 90, p.pause_ms, DIM_);
         paused_head();
     }
+    if (stamp_count && !sheet.open && !failed_at && !asking) draw_stamp();
     if (sheet.open) {
         value_head();
         tab("OK", 0); tab("MORE", 1);
@@ -692,11 +755,29 @@ static void draw_ring() {
     tab(WORD[mn.item], 0); tab("NEXT", 1);
 }
 
+/* One line of TODAY: its mark, then how long. Up to three go in one column,
+ * more in two, with the letters drawn closer. */
+static void today_cell(int at, int cells, int what, int64_t ms) {
+    char s[12];
+    int two = cells > 3;
+    int x = two ? (at % 2) * 64 : 8, y = 56 + (two ? at / 2 : at) * 16;
+    if (y > 88) return;
+    int cx = x + (two ? 7 : 12);
+    if (what == K_COUNT) { /* breaks */
+        fb.fillRect(cx - 7, y + 2, 4, 10, GREEN_); fb.fillRect(cx + 2, y + 2, 4, 10, GREEN_);
+    } else if (what > K_COUNT) small_pair(x, y + 1, two ? 6 : 12, 1, 1, 1, 1);
+    else wedge(cx, y + 7, (plain_kind)what, two ? 1 : 2);
+    duration(s, sizeof s, ms);
+    for (int i = 0; s[i]; i++)
+        letter(two ? x + 14 + i * 10 : 40 + i * 12, y, s[i], TFT_WHITE);
+}
+
 static void draw_today() {
     lb_totals t;
     char s[12] = "-:--";
     int known = lb_today(&lg, &t, uptime_ms());
-    int64_t all = t.ms[K_WORK] + t.ms[K_TEACH] + t.ms[K_LEARN];
+    int64_t all = 0;
+    for (int k = 0; k < K_COUNT; k++) all += t.ms[k];
     title(t.unplaced ? "AT LEAST" : "TODAY"); /* some time cannot be placed */
     if (known) duration(s, sizeof s, all);
     int w = (int)strlen(s) * 24 - 4, x = 64 - w / 2; /* twice the size */
@@ -706,25 +787,13 @@ static void draw_today() {
                 const uint8_t *g = FONT[s[i] == ':' ? 36 : s[i] == '-' ? 37 : 26 + s[i] - '0'];
                 if (g[row] & (16 >> col)) fb.fillRect(x + i * 24 + col * 4, 24 + row * 4, 4, 4, TFT_WHITE);
             }
-    int y = 56;
-    for (int k = K_TEACH; k <= K_LEARN; k++)
-        if (t.ms[k]) {
-            duration(s, sizeof s, t.ms[k]);
-            wedge(20, y + 7, (plain_kind)k, 2);
-            text(40, y, s);
-            y += 16;
-        }
-    if (t.break_ms) { /* breaks are not part of the total above */
-        duration(s, sizeof s, t.break_ms);
-        fb.fillRect(13, y + 2, 4, 10, GREEN_); fb.fillRect(22, y + 2, 4, 10, GREEN_);
-        text(40, y, s);
-        y += 16;
-    }
-    if (t.told_ms && y <= 88) {
-        duration(s, sizeof s, t.told_ms);
-        small_pair(8, y + 1, 12, 1, 1, 1, 1);
-        text(40, y, s);
-    }
+    int cells = 0, at = 0;
+    for (int k = K_TEACH; k < K_COUNT; k++) cells += t.ms[k] != 0;
+    cells += (t.break_ms != 0) + (t.told_ms != 0); /* breaks are not in the total */
+    for (int k = K_TEACH; k < K_COUNT; k++)
+        if (t.ms[k]) today_cell(at++, cells, k, t.ms[k]);
+    if (t.break_ms) today_cell(at++, cells, K_COUNT, t.break_ms);
+    if (t.told_ms) today_cell(at++, cells, K_COUNT + 1, t.told_ms);
     tab("BACK", 0); tab("LIST", 1);
 }
 
@@ -1131,6 +1200,13 @@ static void serial_command(int c) {
         draw();
     }
     else if (c == 'l') look = (int)Serial.parseInt() % L_COUNT; /* face look */
+    else if (c == 'z') { /* z<n>: preview a stamp; writes nothing */
+        static const stamp_t SHOW[] = {
+            {"RESUME", 32, 0x9E}, {"RESUME", 32, 0x5E}, {"SUSPEND", 33, 0xDE},
+            {"ACT", 96, 0xDE}, {"PAUSE", 97, 0xDF}, {"SUPERSEDE", 3, 0xDE}};
+        stamps[0] = SHOW[(unsigned)Serial.parseInt() % 6];
+        stamp_count = 1; stamp_show = 0; stamp_since = millis(); last_input = millis(); draw();
+    }
     else if (c == 'W') bench((unsigned)Serial.parseInt()); /* W<n>: time n entries */
     else if (c == 'M') /* memory and the size of the real log */
         Serial.printf("LOG entries=%u room=%u table=%u bytes=%u psram=%u free_psram=%u heap=%u boot_fold_ms=%lu\n",
@@ -1145,7 +1221,7 @@ static void serial_command(int c) {
         int n = (int)Serial.parseInt();
         plain keep = lg.p;
         lg.p.held = 0;
-        lg.p.kind = (plain_kind)(n / 10 % 3);
+        lg.p.kind = (plain_kind)(n / 10 % K_COUNT);
         lg.p.state = n % 10 ? ST_IN : ST_OUT;
         lg.p.start_ms = (int64_t)uptime_ms() - 3600000; lg.p.start_told = 0;
         int was = asking;
@@ -1256,6 +1332,8 @@ void setup() {
     else {
         mode = M_LOG;
         anchor_from_clock();
+        while (lb_open_next(&lg, uptime_ms()) > 0) {} /* kinds declared since */
+        stamped = lg.core.n_marks;
         /* the short telling: mark, re-enter, the 128, ready */
         static const int SHORT[] = {1, 4, 11, 16};
         skipping = 0;
@@ -1275,6 +1353,7 @@ void loop() {
         && watch_still_due(&lg, still_min * 60000ll, uptime_ms())) {
         asking = 1; last_input = millis(); draw(); backlight(1);
     }
+    stamp_tick(home);
     if (asking && lg.p.state != ST_IN) asking = 0;
     if (lg.p.state == ST_PAUSED && home) {
         int span = watch_rest_minutes(&lg);

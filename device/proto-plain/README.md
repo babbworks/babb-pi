@@ -59,6 +59,17 @@ shows the newest 256, totals count all. Serial: `M` memory and room, `W<n>` time
 reading a made-up log of n entries (writes nothing). `test/test_scale.c` needs
 `-std=c11 -DBABB_MAX_MARKS=14500`.
 
+Holding left while working or paused starts with `REST n` and `BREAK n`: the last
+length used for each (15 and 30 to start). Take one and the pause, its name and its
+length are set together; on a pause under way it counts from the pause's start.
+
+Kinds: WORK, TEACH, LEARN, RELATED, TRAVEL, each declared in the log. While in,
+the kind's word sits beside its mark on the top line. For three
+seconds after an entry the top line shows its stamp: the gen-spec-2 verb and two
+Braille cells, two header bytes (position; phase, estimate, roles, even parity).
+`src/stamp.c` derives it, matching `tool/materialize.py`; keep the two in step.
+Serial `z<0-5>` previews a stamp and writes nothing.
+
 For testing the screen does not sleep or lock (`SCREEN_STAYS_ON`).
 
 Choices made for the trial, not decided: screen off after 15 s; a press on a dark

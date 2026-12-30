@@ -7,7 +7,8 @@
 const lb_opening LB_OPENING[] = {
     {T_BOUNDARY, G_IN, "SELF"},  {T_BOARD, G_IN, "TQT"},
     {T_WORK, G_IS, "WORK"},      {T_TEACH, G_IS, "TEACH"},
-    {T_LEARN, G_IS, "LEARN"},    {T_UNIT, G_IS, "HOURS"},
+    {T_LEARN, G_IS, "LEARN"},    {T_RELATED, G_IS, "RELATED"},
+    {T_TRAVEL, G_IS, "TRAVEL"},  {T_UNIT, G_IS, "HOURS"},
     {T_ACTIONS, G_MAY, "ALL"},   {T_EXPIRY, G_MAY, "NOEND"},
     {T_PURPOSE, G_TO, "OWNTIME"},{T_REASON, G_TO, "SERVES"},
     {T_HORIZON, G_TO, "REVIEW"}, {T_REVIEW, G_TO, "1YEAR"},
@@ -16,10 +17,13 @@ const lb_opening LB_OPENING[] = {
 };
 const int LB_OPENING_N = sizeof LB_OPENING / sizeof LB_OPENING[0];
 
-static const uint8_t CLS[K_COUNT] = { BABB_WORK, BABB_TEACH, BABB_LEARN };
+static const uint8_t CLS[K_COUNT] = { BABB_WORK, BABB_TEACH, BABB_LEARN,
+                                      BABB_RELATED, BABB_TRAVEL };
 
 static plain_kind kind_of(uint8_t cls) {
-    return cls == BABB_TEACH ? K_TEACH : cls == BABB_LEARN ? K_LEARN : K_WORK;
+    for (int k = 0; k < K_COUNT; k++)
+        if (CLS[k] == cls) return (plain_kind)k;
+    return K_WORK;
 }
 
 void lb_init(logbook *l, uint32_t boot_id, babb_storage storage) {

@@ -15,7 +15,9 @@ extern "C" {
 #include <stddef.h>
 
 typedef enum { BABB_WORK=0, BABB_LEARN, BABB_TEACH, BABB_RELATED,
-               BABB_PAUSE, BABB_REST, BABB_CLASS_COUNT } babb_class;
+               BABB_PAUSE, BABB_REST,
+               BABB_TRAVEL, /* appended: stored values do not move */
+               BABB_CLASS_COUNT } babb_class;
 typedef enum { BABB_ENACTED=0, BABB_REPORTED, BABB_PROJECTED } babb_stratum;
 typedef enum { BABB_BEGIN=0, BABB_END, BABB_SUSPEND, BABB_RESUME,
                BABB_FACET, BABB_ASSEMBLY, BABB_DISPOSITION,

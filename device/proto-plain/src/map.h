@@ -7,6 +7,8 @@
 #include "watch.h"
 
 typedef enum {
+    OP_QUICK_REST,  /* in or paused, hold left: rest for the usual length */
+    OP_QUICK_BREAK, /*                          break for the usual length */
     OP_IN_AGO,      /* out,    hold left:  in, but earlier */
     OP_KIND,        /* out,    hold right: every kind */
     OP_PAUSE_LONG,  /* in,     hold left:  pause, for how long */
@@ -20,8 +22,8 @@ typedef enum {
     OP_FIX_START, OP_TODAY, OP_LIST, OP_LOCK
 } map_op;
 
-#define MAP_ITEMS 7
-typedef struct { uint8_t op, kind; } map_item;
+#define MAP_ITEMS 12
+typedef struct { uint8_t op, kind; uint16_t minutes; } map_item; /* minutes: quick rows */
 
 typedef struct {
     int open, choosing;       /* choosing: a value for the taken item */

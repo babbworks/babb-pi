@@ -16,7 +16,9 @@ typedef enum {
     T_WORK, T_TEACH, T_LEARN, T_UNIT,                         /* is  */
     T_ACTIONS, T_EXPIRY,                                      /* may */
     T_PURPOSE, T_REASON, T_HORIZON, T_REVIEW, T_PACE, T_SUSPEND, /* to */
-    T_OPENED                                                  /* complete */
+    T_OPENED,                                                 /* complete */
+    /* declared later: ids are stored in entries, so new ones go on the end */
+    T_RELATED, T_TRAVEL                                       /* is  */
 } lb_term;
 typedef struct { uint8_t id, group; const char *value; } lb_opening;
 extern const lb_opening LB_OPENING[];

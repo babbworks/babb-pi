@@ -17,7 +17,8 @@ int main(void) {
     plain p = {0};
     plain_press(&p, EV_B, 1); plain_press(&p, EV_B, 2);
     assert(p.kind == K_LEARN && p.count == 0);          /* cycling records nothing */
-    plain_press(&p, EV_B, 3); assert(p.kind == K_WORK);
+    for (int i = 2; i < K_COUNT; i++) plain_press(&p, EV_B, 3);
+    assert(p.kind == K_WORK);
     plain_press(&p, EV_B, 4); plain_press(&p, EV_A, 5);
     assert(p.state == ST_IN && p.marks[0].verb == M_IN && p.marks[0].kind == K_TEACH);
     plain_press(&p, EV_A, 6); assert(p.state == ST_PAUSED);          /* A pauses */
@@ -28,7 +29,8 @@ int main(void) {
     plain_press(&p, EV_A, 10); plain_press(&p, EV_B, 11);
     assert(p.state == ST_OUT && p.count == 7);
     plain_press(&p, EV_B, 11); assert(p.kind == K_TEACH);  /* cycling starts from work */
-    plain_press(&p, EV_B, 11); plain_press(&p, EV_B, 11); assert(p.kind == K_WORK);
+    for (int i = 1; i < K_COUNT; i++) plain_press(&p, EV_B, 11);
+    assert(p.kind == K_WORK);
     plain_press(&p, EV_BOTH, 12); plain_press(&p, EV_A, 13); plain_press(&p, EV_B, 14);
     assert(p.held && p.count == 7 && p.kind == K_WORK);  /* held records nothing */
     plain_press(&p, EV_BOTH, 15); assert(!p.held);

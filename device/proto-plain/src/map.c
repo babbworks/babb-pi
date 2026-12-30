@@ -7,7 +7,7 @@ static const int LONG[] = {0, 5, 10, 15, 30, 45, 60};
 
 /* A break is taken at once: a length, if wanted, comes from HOW LONG. */
 static int takes_value(uint8_t op) {
-    return op != OP_KIND && op != OP_RESUME_AS && op != OP_PAUSE_BREAK && op != OP_BREAK
+    return op != OP_QUICK_REST && op != OP_QUICK_BREAK && op != OP_KIND && op != OP_RESUME_AS && op != OP_PAUSE_BREAK && op != OP_BREAK
            && op < OP_FIX_START;
 }
 
@@ -47,6 +47,32 @@ static int index_of(uint8_t op, int value) {
     return 0;
 }
 
+/* The length last used for a rest, or for a break, read from the log. */
+static int usual(const logbook *l, int for_break) {
+    int said = 0, is_break = 0, last[2] = {15, 30};
+    for (size_t i = 0; i < l->core.n_marks; i++) {
+        const babb_mark *m = &l->core.marks[i];
+        if (m->phase == BABB_FACET && !strcmp(m->assoc, LB_REST)) said = m->provided_min;
+        else if (m->phase == BABB_FACET && !strcmp(m->assoc, LB_BREAK)) is_break = 1;
+        else if (m->phase == BABB_SUSPEND || m->phase == BABB_RESUME || m->phase == BABB_END) {
+            if (said) last[is_break] = said;
+            said = is_break = 0;
+        }
+    }
+    if (said) last[is_break] = said; /* the pause still under way */
+    return last[for_break];
+}
+
+/* A quick row, if its length is still ahead. */
+static void offer_quick(map_sheet *s, const logbook *l, map_op op, int64_t now) {
+    int v = usual(l, op == OP_QUICK_BREAK);
+    if (l->p.state == ST_PAUSED && l->p.pause_ms + (int64_t)v * 60000 <= now) return;
+    if (s->n >= MAP_ITEMS) return;
+    s->items[s->n].op = (uint8_t)op;
+    s->items[s->n].minutes = (uint16_t)v;
+    s->n++;
+}
+
 static void offer(map_sheet *s, const logbook *l, map_op op, int kind, int64_t now) {
     int v;
     if (takes_value(op) && !value_from(l, op, 0, &v, now)) return;
@@ -63,15 +89,19 @@ int map_open(map_sheet *s, const logbook *l, plain_event side, int64_t now) {
         else for (int k = 0; k < K_COUNT; k++) offer(s, l, OP_KIND, k, now);
     } else if (l->p.state == ST_IN) {
         if (left) {
-            offer(s, l, OP_PAUSE_BREAK, 0, now); /* first: one press to take */
+            offer_quick(s, l, OP_QUICK_REST, now); /* first: a hold and a take */
+            offer_quick(s, l, OP_QUICK_BREAK, now);
             offer(s, l, OP_PAUSE_LONG, 0, now);
+            offer(s, l, OP_PAUSE_BREAK, 0, now);
             offer(s, l, OP_PAUSE_AGO, 0, now);
         } else offer(s, l, OP_OUT_AGO, 0, now);
     } else if (left) {
-        if (!watch_is_break(l)) offer(s, l, OP_BREAK, 0, now);
+        if (!watch_is_break(l)) offer_quick(s, l, OP_QUICK_REST, now);
+        offer_quick(s, l, OP_QUICK_BREAK, now);
         for (int k = 0; k < K_COUNT; k++)
             if (k != (int)l->p.kind) offer(s, l, OP_RESUME_AS, k, now);
         offer(s, l, OP_REST_LONG, 0, now);
+        if (!watch_is_break(l)) offer(s, l, OP_BREAK, 0, now);
     } else offer(s, l, OP_OUT_AGO, 0, now);
     if (!s->n) return 0;
     s->acts = s->n;
@@ -119,6 +149,11 @@ static int out_at_pause(logbook *l, int64_t now) {
 
 static int write(logbook *l, map_item it, int value, int64_t now) {
     switch (it.op) {
+    case OP_QUICK_REST:
+    case OP_QUICK_BREAK:
+        if (l->p.state == ST_IN && lb_press(l, EV_A, (uint64_t)now) != 1) return -1;
+        if (it.op == OP_QUICK_BREAK && watch_break_set(l, now)) return -1;
+        return watch_rest_set(l, it.minutes, now);
     case OP_IN_AGO: return lb_tell(l, END_START, value, (uint64_t)now) == 1 ? 0 : -1;
     case OP_KIND: l->p.kind = (plain_kind)it.kind; l->p.chosen = 1; return 0;
     case OP_PAUSE_LONG:

@@ -527,6 +527,34 @@ still shows the time elapsed.
 Words: "yes show the return time".
 Status: **owner decision.**
 
+### D-56 · 2026-12-30 — RELATED and TRAVEL are offered, each declared in the log
+RELATED shows as a hollow ring and TRAVEL as a wedge pointing on, both in white.
+A log opened before them gets the two declarations as new entries at the next
+start; nothing earlier changes. TRAVEL is counted in the TODAY total and also
+shown on its own line (a choice made in building, open to change).
+Words: "yes, build RELATED and TRAVEL with the three-second stamp with log declrations".
+Status: **owner decision** (the icons and the total are proposals).
+
+### D-57 · 2026-12-30 — After an entry, its stamp shows for three seconds
+The top line gives the gen-spec-2 verb and two Braille cells, two header bytes
+unchanged: position, then phase, estimate, roles and even parity. Gen-spec-2 13
+takes header parity from alpha/beta-one; the bit layout is v0.1c 2.5 with v0.1d
+beta-one 4.1. A byte shows as the cell U+2800 + byte, the Braille view STREAM's
+Reader uses. The Reader still lays byte 2 out as v0.1b did, so second cells differ. Punch in and punch out both read RESUME: the
+phase (begin, end) is in the second cell.
+Words: "our wordings should come from gen spec 2"; "intention was to derive the
+braille stamp".
+Status: **owner decision** (the reading of the layout is a proposal).
+
+### D-58 · 2026-12-30 — Interface choices gather in one settings list
+First one wanted: after OUT, whether the screen goes back to the first kind (WORK)
+or keeps the kind just recorded. It goes back today. More such choices are added
+into the same list over time. Not built yet.
+Words: "another option we'll need is whether after \"out' is selected for any kind
+of entry, the screen returns to first entry which is often work or it shows again
+the entry type that was just performed".
+Status: **owner decision** (the need; the list's form is open).
+
 **Not decided yet:** whether the first press on a dark screen only wakes it (the
 screen is held on for testing); how old entries are archived as the journal fills;
 where real weather would come from (the sky looks are simulated).

@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 typedef enum { ST_OUT, ST_IN, ST_PAUSED } plain_state;
-typedef enum { K_WORK, K_TEACH, K_LEARN, K_COUNT } plain_kind;
+typedef enum { K_WORK, K_TEACH, K_LEARN, K_RELATED, K_TRAVEL, K_COUNT } plain_kind;
 typedef enum { EV_NONE, EV_A, EV_B, EV_BOTH, EV_HOLD_A, EV_HOLD_B } plain_event;
 typedef enum { M_IN, M_OUT, M_PAUSE, M_RESUME, M_EARLIER } plain_verb;
 typedef enum { END_START, END_END } plain_end;

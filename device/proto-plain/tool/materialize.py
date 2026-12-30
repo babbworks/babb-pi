@@ -10,8 +10,8 @@ import sys
 
 sys.dont_write_bytecode = True  # leave the STREAM checkout untouched
 sys.path.insert(0, sys.argv[1])
-from stream_kernel.kernel import (OPEN, Act, Kernel, Phase, Scope, Stratum,  # noqa: E402
-                                  act_digest)
+from stream_kernel.category_kernel import CategoryKernel  # noqa: E402
+from stream_kernel.kernel import OPEN, Act, Phase, Scope, Stratum, act_digest  # noqa: E402
 
 PORT = ('/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_'
         'F4:12:FA:59:DD:58-if00')
@@ -19,8 +19,9 @@ MARK = re.compile(r"MARK seq=(\d+) boot=(\d+) phase=(\d+) stratum=(\d+) cls=(\d+
                   r"tick=(\d+) min=(\d+) wall=(\d+) inst=(\d+) cite=(\d+) '(.*)'")
 KEYS = "seq boot phase stratum cls tick min wall inst cite".split()
 BEGIN, END, SUSPEND, RESUME, FACET, DISPOSITION, ANCHOR, SESSION = 0, 1, 2, 3, 4, 6, 7, 8
-CLS = {0: "work", 1: "learn", 2: "teach"}
+CLS = {0: "work", 1: "learn", 2: "teach", 3: "related", 6: "travel"}
 ROOT, DEVICE = "babb", "tqt"
+KIND_TERMS, OPENED = (3, 4, 5, 16, 17), 15  # logbook.h lb_term
 
 
 def read_device():
@@ -58,7 +59,11 @@ def opening(marks):
     term = {m["cite"]: m["assoc"] for m in marks if m["phase"] == SESSION and m["min"] == 6}
     need = lambda i, code, meaning: meaning if term[i] == code else sys.exit(f"term {i}: {term[i]!r}")
     need(1, "SELF", None)
-    units = {term[i].lower(): need(6, "HOURS", "h") for i in (3, 4, 5)}
+    # A kind declared before the opening closed is in its unit table; one
+    # declared later is its own act (spec 8.5a), made in acts().
+    order = [m["cite"] for m in marks if m["phase"] == SESSION and m["min"] == 6]
+    opening_kinds = [i for i in order[:order.index(OPENED)] if i in KIND_TERMS]
+    units = {term[i].lower(): need(6, "HOURS", "h") for i in opening_kinds}
     data = {
         "owner": owner,
         "units": units,
@@ -89,8 +94,15 @@ def acts(marks):
     yield 1, "initiate: this device's board", Act(
         "initiate", owner, DEVICE, data={**board, "parent": ROOT})
     kind, said, fixes, punched = "work", {}, {}, {}
+    opened = False
     for m in marks:
         phase = m["phase"]
+        if phase == SESSION and m["min"] == 6:
+            opened = opened or m["cite"] == OPENED
+            if opened and m["cite"] in KIND_TERMS:
+                yield m["seq"], f"declare kind {m['assoc'].lower()}", Act(
+                    "define_kind", owner, DEVICE,
+                    data={"name": m["assoc"].lower(), "unit": "h", "axes": None})
         if phase not in (BEGIN, END, SUSPEND, RESUME, FACET, DISPOSITION):
             continue
         told = m["stratum"] == 1
@@ -174,7 +186,7 @@ def main():
     marks = parse(text)
     if not any(m["phase"] == SESSION and m["cite"] == 15 for m in marks):
         sys.exit("the opening is not complete on this log")
-    kernel, refused = Kernel(), 0
+    kernel, refused = CategoryKernel(), 0  # define_kind needs the category layer
     for seq, what, act in acts(marks):
         verdict = kernel.apply(act)
         if not verdict.accepted:
