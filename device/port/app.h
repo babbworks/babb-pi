@@ -20,7 +20,14 @@ typedef enum { APP_NORMAL=0, APP_REST_SELECT, APP_HOME, APP_LOCKED,
  APP_HELD_OFFER, /* disposition offers, none forced (D-26) */
  APP_REST_SPAN,  /* provided-span selection (D-27) */
  APP_HISTORY,    /* TODAY instance list */
- APP_CORRECT } app_mode; /* code list correcting a cited punch */
+ APP_CORRECT,    /* code list correcting a cited punch */
+ APP_DAY,        /* DAY layer: close/reopen/clock */
+ APP_HELP } app_mode; /* HELP layer: legend/gestures/codes */
+/* Navigation law (docs/11): both-single opens MENU from the
+ * punch layer (NORMAL/LAP/TAG_WAIT) and steps BACK one layer
+ * everywhere else; L-hold is back in lists/faces too. Every
+ * mode records its parent in nav_parent so back is visible
+ * and deterministic; picking an action completes to NORMAL. */
 #define APP_LAP_MS 1500
 #define APP_TAG_MS 30000
 typedef struct {
@@ -37,6 +44,8 @@ typedef struct {
     int sleeping; uint64_t sleep_since; int started; ui_face face_view;
     uint64_t lap_until, tag_until; int rest_sanctioned;
     uint32_t correct_cite; /* punch seq a correction supersedes */
+    app_mode nav_parent; unsigned nav_cursor; /* back target */
+    uint64_t hist_eval; int journal_ok; /* 0: fault face, no punches */
     uint32_t hist_cite[UI_LIST_MAX]; unsigned hist_n;
     /* Last anchor placement (journal mark, replay-restored).
      * wall_epoch_min 0 = never anchored. Estimate is only valid
@@ -73,6 +82,7 @@ uint32_t app_usb_anchor(babb_app *a, uint64_t occ, uint64_t commit,
 int app_wall_estimate(const babb_app *a, uint64_t now_tick,
                       char *date, unsigned date_cap,
                       char *time, unsigned time_cap, int *minute_of_day);
+const char *app_nav_path(const babb_app *a);
 ui_face app_current_face(const babb_app *a,int journal_ok,int log_full);
 void app_ui_context(const babb_app *a,uint64_t now_tick,int journal_ok,
                     int log_full,ui_context *ctx,char *date_buf,

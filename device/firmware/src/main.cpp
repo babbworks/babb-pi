@@ -73,6 +73,7 @@ static void draw(){
         (app.mode==APP_MENU||app.mode==APP_CODE_LIST||
          app.mode==APP_TOTALS||app.mode==APP_NEARBY||
          app.mode==APP_HELD_OFFER||app.mode==APP_REST_SPAN||
+         app.mode==APP_DAY||app.mode==APP_HELP||
          app.mode==APP_HISTORY||app.mode==APP_CORRECT)?&app.list:0,&m);
     /* Colour roles: PRIMARY data, MUTED labels/hint, accent
      * state/token/icon/cursor, RULE hairlines (ui.h). */
@@ -93,8 +94,11 @@ static void draw(){
     draw_token(m.token,11,UI_TOKEN_Y+4,m.color565);
     tft.setTextDatum(TL_DATUM);tft.setTextColor(UI_COL_MUTED,UI_COL_BG);
     tft.drawString(m.token_label,22,UI_TOKEN_Y,1);
-    if(m.status[0]){tft.setTextDatum(TR_DATUM);
-        tft.drawString(m.status,124,UI_TOKEN_Y,1);}
+    /* Visible back path token-row right; status wins on punch
+     * faces where RUN/HELD counts matter more. */
+    {const char*tr=m.status[0]?m.status:m.path;
+     if(tr[0]){tft.setTextDatum(TR_DATUM);
+        tft.drawString(tr,124,UI_TOKEN_Y,1);}}
     if(m.big[0]){tft.setTextDatum(MC_DATUM);
         tft.setTextColor(UI_COL_PRIMARY,UI_COL_BG);
         tft.drawString(m.big,64,UI_BIG_CY,4);}
@@ -154,7 +158,8 @@ void setup(){
         if(journal.max_seq>=core.next_seq)
             core.next_seq=journal.max_seq+1; /* gap seqs never reused */
     }
-    app_init(&app,&core); app_restore_state(&app); gesture_init(&gc);
+    app_init(&app,&core); app.journal_ok=journal_ok;
+    app_restore_state(&app); gesture_init(&gc);
     app.mode=APP_START; /* b mark, both-hold past it */
     print_status();
     draw();
@@ -198,7 +203,7 @@ void loop(){
             if(bjf_format(&journal)==0){
                 journal_ok=1; replay_overflow=0;
                 babb_init(&core,boot_id,bjf_storage(&journal));
-                app_init(&app,&core); draw();
+                app_init(&app,&core); app.journal_ok=journal_ok; draw();
             }
             print_status();
         }

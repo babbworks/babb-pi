@@ -8,8 +8,8 @@ static const char *face_names[]={"","START","START","NO LOG","MAKE LOG",
 "BREAK","OVER","PICK CODE","TAG","CODES","TOTALS","BY CODE","BY TAG",
 "COMBO","MASTER","ALL TIME","THIS WEEK","THIS MONTH","NEARBY","NEARBY",
 "NEARBY","ASK","WAITING","ASKED","GRANTED","CLOSE DAY?","CLOSED",
-"REOPEN","CLOCK SET","NO LOG","LOG FULL"};
-const char *ui_face_name(ui_face f){return (f>=1&&f<=45)?face_names[f]:"?";}
+"REOPEN","CLOCK SET","NO LOG","LOG FULL","LEGEND","GESTURES"};
+const char *ui_face_name(ui_face f){return (f>=1&&f<=47)?face_names[f]:"?";}
 static const char *icon_names[]={"menu","home","back","next","pick","new",
 "lap","totals","code","tag","profile","seal","check","reported","planned",
 "clock","anchor","log-ok","log-full","log-no","export","archive","lock",
@@ -139,6 +139,8 @@ static ui_icon fam_icon(ui_face f){
     case UI_FACE_CLOSE_DAY: return IC_DAY_CLOSE;
     case UI_FACE_DAY_CLOSED: case UI_FACE_REOPEN_DAY: return IC_LOCK;
     case UI_FACE_CLOCK_SET: return IC_ANCHOR;
+    case UI_FACE_LEGEND: return IC_SEAL;
+    case UI_FACE_GESTURES: return IC_MENU;
     case UI_FACE_LOG_FULL: return IC_LOG_FULL;
     default: return IC_WARNING;}}
 static void L(ui_model*o,int i,const char*s){snprintf(o->lines[i],32,"%s",s);}
@@ -158,7 +160,8 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
     snprintf(out->selected,sizeof out->selected,"SELECTED %s",
         ctx->selected_cls>=0?babb_class_name(ctx->selected_cls):"--");
     snprintf(out->title,sizeof out->title,"%s",ui_face_name(face));
-    snprintf(out->hint,sizeof out->hint,"L work R pause");
+    snprintf(out->path,sizeof out->path,"%s",ctx->path?ctx->path:"HOME");
+    snprintf(out->hint,sizeof out->hint,"L work both menu");
     if(c)babb_fold(c,ctx->eval_tick,&t); else memset(&t,0,sizeof t);
     if(list){out->list=*list;out->has_list=1;}
     switch(face){
@@ -196,28 +199,28 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         Lf(out,4,"LAST %s",ctx->last_punch?ctx->last_punch:"--");
         L(out,5,"LOG OK");break;
     case UI_FACE_MENU: if(!out->has_list){static const char*mi[]=
-        {"TOTALS","TODAY","PICK CODE","NEARBY","CLOSE DAY","HOW CODES READ"};
+        {"TODAY","TOTALS","CODE","NEARBY","DAY","HELP"};
         ui_list_init(&out->list,mi,6);out->has_list=1;
-        out->list.icons[0]=IC_TOTALS;out->list.icons[1]=IC_LAP;
+        out->list.icons[0]=IC_LAP;out->list.icons[1]=IC_TOTALS;
         out->list.icons[2]=IC_CODE;out->list.icons[3]=IC_NEARBY;
-        out->list.icons[4]=IC_DAY_CLOSE;out->list.icons[5]=IC_CODE;}
-        snprintf(out->hint,36,"R/L move Rh pick");break;
+        out->list.icons[4]=IC_DAY_CLOSE;out->list.icons[5]=IC_SEAL;}
+        snprintf(out->hint,36,"Rh pick both back");break;
     case UI_FACE_COUNTING: case UI_FACE_LAP:
         ui_fmt_dur(t.run_ms,out->big,sizeof out->big);
         snprintf(out->status,sizeof out->status,"RUN x%u HELD x%u",
             t.open_instances,t.suspended_instances);
         Lf(out,0,"CODE %s",ctx->selected_code?ctx->selected_code:"NO CODE");
         snprintf(out->lines[1],32,"PUNCH # %u",ctx->punch_no);
-        snprintf(out->hint,36,face==UI_FACE_LAP?"lap sealed":"L lap R pause");
+        snprintf(out->hint,36,face==UI_FACE_LAP?"lap sealed":"L lap both menu");
         break;
     case UI_FACE_HELD: L(out,0,"HELD");L(out,1,"WAITING ON YOU");
         snprintf(out->status,20,"HELD x%u",t.suspended_instances);
-        snprintf(out->hint,36,out->has_list?"R/L move Rh pick":"R resume both offer");break;
+        snprintf(out->hint,36,out->has_list?"Rh pick both back":"R resume both menu");break;
     case UI_FACE_REST_OR_BREAK:
         if(out->has_list){L(out,0,"SET SPAN");
-            snprintf(out->hint,36,"R/L move Rh pick");}
+            snprintf(out->hint,36,"Rh pick both back");}
         else{L(out,0,"L REST");L(out,1,"R BREAK");
-            snprintf(out->hint,36,"L rest R break");}break;
+            snprintf(out->hint,36,"both back cancels");}break;
     case UI_FACE_REST: case UI_FACE_BREAK: case UI_FACE_BREAK_OVER:{
         uint64_t set=(uint64_t)ctx->rest_set_min*60000;
         ui_fmt_dur(ctx->rest_elapsed_ms,out->big,sizeof out->big);
@@ -228,13 +231,13 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
                 snprintf(out->lines[1],32,"OVER +%s",b1);}}
         else{L(out,0,"SET --");L(out,1,"LEFT --");}
         break;}
-    case UI_FACE_PICK_CODE: snprintf(out->hint,36,"R/L move Rh pick");L(out,0,"letter company");
+    case UI_FACE_PICK_CODE: snprintf(out->hint,36,"Rh pick both back");L(out,0,"letter company");
         L(out,1,"number work");break;
     case UI_FACE_TAG_WAITING:
         Lf(out,0,"TAG %s ?",ctx->selected_code?ctx->selected_code:"--");
         snprintf(out->lines[1],32,"LEFT %llus",
             (unsigned long long)((ctx->tag_wait_left_ms+999)/1000));
-        snprintf(out->hint,36,"both code pick");break;
+        snprintf(out->hint,36,"both menu CODE");break;
     case UI_FACE_CODES_READ: L(out,0,"G-07");L(out,1,"G company");
         L(out,2,"07 work");break;
     case UI_FACE_TOTALS_TODAY: case UI_FACE_MASTER_ALL:
@@ -271,14 +274,14 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         {"TODAY","BY CODE","BY TAG","COMBO","THIS WEEK","THIS MONTH","ALL TIME"};
         ui_list_init(&out->list,mi,7);out->has_list=1;
         {int i;for(i=0;i<7;i++)out->list.icons[i]=IC_TOTALS;}}
-        snprintf(out->hint,36,"R/L move Rh pick");
+        snprintf(out->hint,36,"Rh pick both back");
         break;
     case UI_FACE_NEARBY_LOOKING: L(out,0,"looking...");L(out,1,"shares nothing");
         L(out,2,"view only");break;
     case UI_FACE_NEARBY_LIST: if(!out->has_list){static const char*mi[]=
         {"BB-12 bench","G-07 yard"};ui_list_init(&out->list,mi,2);out->has_list=1;
         out->list.icons[0]=IC_NEARBY;out->list.icons[1]=IC_NEARBY;}
-        snprintf(out->hint,36,"R/L move Rh pick");
+        snprintf(out->hint,36,"Rh pick both back");
         break;
     case UI_FACE_NEARBY_ONE: L(out,0,"BB-12 bench");L(out,1,"offers clock/log");
         L(out,2,"view only");break;
@@ -294,7 +297,7 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         fmt_min(t.work_incl_related_ms,b1,sizeof b1);
         snprintf(out->lines[0],32,"WORK+REL %.18s",b1);
         snprintf(out->lines[1],32,"HELD x%u open",t.suspended_instances);
-        snprintf(out->hint,36,"Rh close Lh leave");break;
+        snprintf(out->hint,36,"Rh close both back");break;
     case UI_FACE_DAY_CLOSED: L(out,0,"day closed");L(out,1,"sealed for export");
         snprintf(out->hint,36,"both-hold reopen");break;
     case UI_FACE_REOPEN_DAY: L(out,0,"REPORT look");
@@ -307,6 +310,20 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
     case UI_FACE_LOG_FULL: L(out,0,"CAN'T RECORD");L(out,1,"LOG FULL");
         L(out,2,"export first");
         snprintf(out->hint,36,"plug in USB");break;
+    case UI_FACE_LEGEND: /* symbol = kind; words on punch faces */
+        out->dense=1;
+        {int i;for(i=0;i<6;i++){out->dense_rows[i].sym=i;
+            out->dense_rows[i].token=UI_TOKEN_PUNCHED;
+            snprintf(out->dense_rows[i].label,16,"%.15s",babb_class_name(i));
+            out->dense_rows[i].value[0]=0;}}
+        out->n_dense=6;
+        snprintf(out->rows[0].label,16,"TOKEN");snprintf(out->rows[0].value,16,"punched");
+        out->rows[0].sym=-1;out->n_rows=1;
+        snprintf(out->hint,36,"both back");break;
+    case UI_FACE_GESTURES:
+        L(out,0,"L work");L(out,1,"L2 learn");
+        L(out,2,"R pause");
+        snprintf(out->hint,36,"both menu/back");break;
     default: break;
     }
 
@@ -325,7 +342,7 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         out->rows[out->n_rows].sym=-1; out->n_rows++;}
      for(i=UI_ROWS;i<UI_LINES;i++)out->lines[i][0]=0;
      if(strlen(out->hint)>UI_HINT_MAX)
-        snprintf(out->hint,sizeof out->hint,"R/L move Rh pick");
+        snprintf(out->hint,sizeof out->hint,"Rh pick both back");
      if(face==UI_FACE_HOME_TODAY||face==UI_FACE_TOTALS_TODAY||face==UI_FACE_MASTER_ALL||face==UI_FACE_MASTER_WEEK||face==UI_FACE_MASTER_MONTH){
         out->dense=1;
         for(i=0;i<6;i++){fmt_min(t.by_class_ms[i],b1,sizeof b1);
@@ -339,5 +356,5 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         if(face!=UI_FACE_HOME_TODAY)
             snprintf(out->hint,sizeof out->hint,"held separate");
         else if(out->has_list)
-            snprintf(out->hint,sizeof out->hint,"Rh fix Lh leave");}}
+            snprintf(out->hint,sizeof out->hint,"Rh fix both back");}}
 }

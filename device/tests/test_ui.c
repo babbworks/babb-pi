@@ -14,7 +14,7 @@ int main(void){
     ctx.time_str="19:08";ctx.eval_tick=3600000;ctx.selected_cls=BABB_WORK;
     ctx.selected_code="G-07";ctx.punch_no=7;ctx.last_punch="WORK 18:31";
     /* all 45 faces build, NOW + SELECTED + bold state present */
-    {int f;for(f=1;f<=45;f++){ui_model m;ui_build((ui_face)f,&core,&ctx,0,&m);
+    {int f;for(f=1;f<=47;f++){ui_model m;ui_build((ui_face)f,&core,&ctx,0,&m);
         CHECK(m.face==(ui_face)f);CHECK(strstr(m.now,"NOW"));
         CHECK(strstr(m.selected,"SELECTED"));CHECK(m.state[0]);
         CHECK(ui_icon_name(m.icon)[0]);}}
@@ -42,7 +42,8 @@ int main(void){
      g.kind=G_L1;g.tick_occ=0;g.tick_commit=0;app_gesture(&a,&g);
      CHECK(a.running!=0);
      g.kind=G_BOTH1;g.tick_occ=1000;app_gesture(&a,&g);
-     CHECK(a.mode==APP_CODE_LIST);
+     CHECK(a.mode==APP_MENU&&!strcmp(a.list.items[a.list.cursor],"CODE"));
+     g.kind=G_RHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_CODE_LIST);
      /* pick G-07: navigate to it */
      {unsigned i;for(i=0;i<a.list.n;i++)if(!strcmp(a.list.items[i],"G-07"))break;
       CHECK(i<a.list.n);a.list.cursor=i;}
@@ -59,8 +60,10 @@ int main(void){
      /* menu + totals + day close */
      babb_tray_close(&core);
      g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_MENU);
-     g.kind=G_RHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_TOTALS);
-     g.kind=G_LHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_NORMAL);
+     a.list.cursor=1;g.kind=G_RHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_TOTALS);
+     g.kind=G_BOTH1;app_gesture(&a,&g);
+     CHECK(a.mode==APP_MENU&&a.list.cursor==1); /* back one layer */
+     g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_NORMAL);
      g.kind=G_BOTH_HOLD;app_gesture(&a,&g);CHECK(a.mode==APP_DAY_CLOSE);
      g.kind=G_RHOLD;app_gesture(&a,&g);
      CHECK(a.mode==APP_LOCKED&&a.day_closed);
@@ -73,7 +76,7 @@ int main(void){
     /* bonjour stub labelled */
     {ui_model m;ui_build(UI_FACE_NEARBY_LOOKING,&core,&ctx,0,&m);
      CHECK(m.bonjour_stub);CHECK(strstr(m.lines[2],"view only"));}
-    {ui_model m;int f;for(f=1;f<=45;f++){ui_build((ui_face)f,&core,&ctx,0,&m);
+    {ui_model m;int f;for(f=1;f<=47;f++){ui_build((ui_face)f,&core,&ctx,0,&m);
         CHECK(m.n_rows<=3);CHECK(strlen(m.hint)<=20);CHECK(strlen(m.state)<=8);
         CHECK(m.header_time[0]);CHECK(!m.lines[3][0]);}
     ui_build(UI_FACE_HOME_TODAY,&core,&ctx,0,&m);
@@ -82,7 +85,7 @@ int main(void){
     CHECK(SYM_LEARN[1]!=SYM_TEACH[1]); /* wedges opposite, no tray */
     CHECK(ICON_MENU[1]&&ICON_DAY_CLOSE[5]);}
     /* audit 2026-12-29: geometry/width/hint budget, all faces */
-    {ui_model m;int f;for(f=1;f<=45;f++){unsigned i;
+    {ui_model m;int f;for(f=1;f<=47;f++){unsigned i;
         ui_build((ui_face)f,&core,&ctx,0,&m);
         CHECK(strlen(m.hint)<=20);
         CHECK(strcmp(m.hint+strlen(m.hint)-2,"ho")!=0||!strstr(m.hint,"R-ho"));
@@ -98,15 +101,19 @@ int main(void){
     {ui_model m;ui_build(UI_FACE_COUNTING,&core,&ctx,0,&m);
      CHECK(strstr(m.status,"RUN x"));CHECK(!strstr(m.rows[0].label,"RUNNING"));
      ui_build(UI_FACE_MENU,&core,&ctx,0,&m);
-     CHECK(m.list.icons[0]==IC_TOTALS&&m.list.icons[4]==IC_DAY_CLOSE);}
+     CHECK(m.list.icons[0]==IC_LAP&&m.list.icons[1]==IC_TOTALS&&m.list.icons[4]==IC_DAY_CLOSE);
+     CHECK(!strcmp(m.list.items[0],"TODAY")&&!strcmp(m.list.items[5],"HELP"));}
     /* wired faces: menu totals pick + codes read reach faces */
     {babb_app a;app_init(&a,&core);gesture g;memset(&g,0,sizeof g);
      babb_tray_close(&core);
      g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_MENU);
-     g.kind=G_RHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_TOTALS);
+     a.list.cursor=1;g.kind=G_RHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_TOTALS);
      g.kind=G_RHOLD;app_gesture(&a,&g);
      CHECK(a.mode==APP_FACE&&app_current_face(&a,1,0)==UI_FACE_TOTALS_TODAY);
-     g.kind=G_LHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_NORMAL);}
+     CHECK(!strcmp(app_nav_path(&a),"TOTALS>VIEW"));
+     g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_TOTALS);
+     g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_MENU);
+     g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_NORMAL);}
     /* fuller system pass: lap transient, tag countdown, held
      * offers, rest span, history correction, totals paths */
     {babb_core c2; babb_init(&c2,7,st); babb_app a; app_init(&a,&c2);
@@ -124,7 +131,8 @@ int main(void){
      CHECK(app_tick(&a,62000)==1&&a.mode==APP_TAG_WAIT);
      /* code pick after punch */
      g.kind=G_BOTH1;g.tick_occ=63000;app_gesture(&a,&g);
-     CHECK(a.mode==APP_CODE_LIST);
+     CHECK(a.mode==APP_MENU&&!strcmp(a.list.items[a.list.cursor],"CODE"));
+     g.kind=G_RHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_CODE_LIST);
      {unsigned i;for(i=0;i<a.list.n;i++)if(!strcmp(a.list.items[i],"BB-12"))break;
       a.list.cursor=i;}
      g.kind=G_RHOLD;app_gesture(&a,&g);
@@ -134,7 +142,8 @@ int main(void){
      CHECK(a.suspended&&!a.running);
      babb_tray_close(&c2);
      g.kind=G_BOTH1;g.tick_occ=121000;app_gesture(&a,&g);
-     CHECK(a.mode==APP_HELD_OFFER);
+     CHECK(a.mode==APP_MENU&&!strcmp(a.list.items[0],"HELD"));
+     g.kind=G_RHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_HELD_OFFER);
      a.list.cursor=1; /* END HELD */
      g.kind=G_RHOLD;g.tick_occ=122000;g.tick_commit=122400;app_gesture(&a,&g);
      CHECK(!a.suspended&&c2.marks[c2.n_marks-1].phase==BABB_DISPOSITION);
@@ -155,7 +164,7 @@ int main(void){
      babb_tray_close(&c2);
      g.kind=G_BOTH1;g.tick_occ=300000;app_gesture(&a,&g);
      CHECK(a.mode==APP_MENU);
-     a.list.cursor=1; /* TODAY */
+     a.list.cursor=0; /* TODAY */
      g.kind=G_RHOLD;app_gesture(&a,&g);
      CHECK(a.mode==APP_HISTORY&&a.hist_n>=3);
      CHECK(app_current_face(&a,1,0)==UI_FACE_HOME_TODAY);
@@ -187,11 +196,85 @@ int main(void){
       for(k=0;k<3;k++){
         g.kind=G_BOTH1;g.tick_occ=310000+k;app_gesture(&a,&g);
         CHECK(a.mode==APP_MENU);
-        a.list.cursor=0;g.kind=G_RHOLD;app_gesture(&a,&g);
+        a.list.cursor=1;g.kind=G_RHOLD;app_gesture(&a,&g);
         CHECK(a.mode==APP_TOTALS&&a.list.n==7);
         a.list.cursor=(unsigned)(k+1);g.kind=G_RHOLD;app_gesture(&a,&g);
         CHECK(a.mode==APP_FACE&&app_current_face(&a,1,0)==want[k]);
-        g.kind=G_LHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_NORMAL);}}}
+        g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_TOTALS);
+        g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_MENU);
+        g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_NORMAL);}}}
+
+    /* navigation pass: layers, back stack, legend, no dead ends */
+    {babb_core c3;babb_init(&c3,9,st);babb_app a;app_init(&a,&c3);
+     gesture g;memset(&g,0,sizeof g);g.tick_occ=1000;g.tick_commit=1000;
+     /* first use: start -> legend -> back home */
+     a.mode=APP_START;g.kind=G_BOTH_HOLD;app_gesture(&a,&g);
+     CHECK(a.mode==APP_FACE&&app_current_face(&a,1,0)==UI_FACE_LEGEND);
+     g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_NORMAL);
+     /* menu layers in order */
+     g.kind=G_BOTH1;app_gesture(&a,&g);
+     CHECK(a.mode==APP_MENU&&a.list.n==6);
+     CHECK(!strcmp(a.list.items[0],"TODAY")&&!strcmp(a.list.items[1],"TOTALS")
+        &&!strcmp(a.list.items[2],"CODE")&&!strcmp(a.list.items[3],"NEARBY")
+        &&!strcmp(a.list.items[4],"DAY")&&!strcmp(a.list.items[5],"HELP"));
+     CHECK(!strcmp(app_nav_path(&a),"HOME>MENU"));
+     /* HELP -> LEGEND/GESTURES/CODES, back each time */
+     a.list.cursor=5;g.kind=G_RHOLD;app_gesture(&a,&g);
+     CHECK(a.mode==APP_HELP&&a.list.n==3);
+     g.kind=G_RHOLD;app_gesture(&a,&g);
+     CHECK(app_current_face(&a,1,0)==UI_FACE_LEGEND);
+     g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_HELP);
+     a.list.cursor=1;g.kind=G_RHOLD;app_gesture(&a,&g);
+     CHECK(app_current_face(&a,1,0)==UI_FACE_GESTURES);
+     g.kind=G_LHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_HELP);
+     g.kind=G_BOTH1;app_gesture(&a,&g);
+     CHECK(a.mode==APP_MENU&&a.list.cursor==5);
+     /* DAY layer */
+     a.list.cursor=4;g.kind=G_RHOLD;app_gesture(&a,&g);
+     CHECK(a.mode==APP_DAY&&a.list.n==3);
+     a.list.cursor=2;g.kind=G_RHOLD;app_gesture(&a,&g);
+     CHECK(app_current_face(&a,1,0)==UI_FACE_CLOCK_SET);
+     g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_DAY);
+     g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_MENU);
+     /* NEARBY one back to list */
+     a.list.cursor=3;g.kind=G_RHOLD;app_gesture(&a,&g);
+     CHECK(a.mode==APP_NEARBY);
+     g.kind=G_RHOLD;app_gesture(&a,&g);
+     CHECK(app_current_face(&a,1,0)==UI_FACE_NEARBY_ONE);
+     g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_NEARBY);
+     g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_MENU);
+     g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_NORMAL);
+     /* punch gestures inert in menu: no accidental marks */
+     {size_t nm=c3.n_marks;
+      g.kind=G_BOTH1;app_gesture(&a,&g);
+      g.kind=G_L2;app_gesture(&a,&g);g.kind=G_R2;app_gesture(&a,&g);
+      CHECK(c3.n_marks==nm&&a.mode==APP_MENU);
+      g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_NORMAL);}
+     /* fault face: no invisible punching */
+     a.journal_ok=0;g.kind=G_L1;app_gesture(&a,&g);
+     CHECK(!a.running&&a.mode==APP_NORMAL);a.journal_ok=1;
+     /* no dead ends: both-single from every nav mode reaches
+      * NORMAL in <=4 steps (START/LOCKED/SLEEP intentional) */
+     {static const app_mode modes[]={APP_MENU,APP_TOTALS,APP_NEARBY,
+        APP_DAY,APP_HELP,APP_HISTORY,APP_CODE_LIST,APP_CORRECT,
+        APP_HELD_OFFER,APP_REST_SPAN,APP_FACE,APP_DAY_CLOSE,
+        APP_REST_SELECT};
+      unsigned mi;for(mi=0;mi<sizeof modes/sizeof modes[0];mi++){
+        int steps=0;
+        a.mode=APP_NORMAL;g.kind=G_BOTH1;app_gesture(&a,&g);
+        /* enter target via menu where possible, else direct */
+        a.mode=modes[mi];
+        if(modes[mi]==APP_TOTALS){a.nav_parent=APP_MENU;a.nav_cursor=1;}
+        else if(modes[mi]==APP_DAY||modes[mi]==APP_HELP
+             ||modes[mi]==APP_NEARBY||modes[mi]==APP_HISTORY
+             ||modes[mi]==APP_CODE_LIST){a.nav_parent=APP_MENU;a.nav_cursor=0;}
+        else if(modes[mi]==APP_CORRECT){a.nav_parent=APP_HISTORY;a.nav_cursor=0;}
+        else{a.nav_parent=APP_NORMAL;a.nav_cursor=0;}
+        if(modes[mi]==APP_FACE)a.face_view=UI_FACE_LEGEND;
+        while(a.mode!=APP_NORMAL&&steps<5){
+            g.kind=G_BOTH1;app_gesture(&a,&g);steps++;}
+        CHECK(a.mode==APP_NORMAL);}}
+    }
     printf("ui: %d checks, %d failures\n",checks,fails);
     return fails?1:0;
 }

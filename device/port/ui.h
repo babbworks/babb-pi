@@ -29,7 +29,8 @@ typedef enum {
  UI_FACE_NEARBY_ASK, UI_FACE_NEARBY_WAITING, UI_FACE_NEARBY_ASKED,
  UI_FACE_NEARBY_GRANTED, UI_FACE_CLOSE_DAY, UI_FACE_DAY_CLOSED,
  UI_FACE_REOPEN_DAY, UI_FACE_CLOCK_SET, UI_FACE_NO_LOG,
- UI_FACE_LOG_FULL, UI_FACE_COUNT=45
+ UI_FACE_LOG_FULL, UI_FACE_LEGEND, UI_FACE_GESTURES,
+ UI_FACE_COUNT=47
 } ui_face;
 /* ui_icon is an index into UI_ICON_BITMAPS (icons.h). */
 typedef ui_icon_id ui_icon;
@@ -69,7 +70,7 @@ typedef ui_icon_id ui_icon;
 #define UI_LIST_MAX 72
 #define UI_ITEM_LEN 20
 /* One list grammar everywhere: R1 next, L1 prev, R-hold pick,
- * L-hold leave, both-single leave safely. */
+ * both-single / L-hold back one layer (docs/11). */
 typedef enum { UI_LIST_ACTIVE=0, UI_LIST_PICKED, UI_LIST_LEFT } ui_list_result;
 typedef struct {
     char items[UI_LIST_MAX][UI_ITEM_LEN]; int8_t icons[UI_LIST_MAX]; /*-1 none*/ unsigned n, cursor;
@@ -90,6 +91,7 @@ typedef struct {
     uint64_t rest_elapsed_ms; uint16_t rest_set_min; int rest_sanctioned;
     uint64_t tag_wait_left_ms;
     int totals_window;      /* 0 today 1 week 2 month 3 all */
+    const char *path;       /* visible back path HOME>MENU */
 } ui_context;
 /* True-scale budget (lab): header state<=7 + bare time / rule /
  * one big / <=3 label-value rows / rule / hint<=20. Dense faces
@@ -106,6 +108,7 @@ typedef struct {
     ui_row dense_rows[UI_DENSE_ROWS]; unsigned n_dense; int dense;
     ui_token token; char token_label[16]; /* provenance column */
     char status[20]; /* token-row right, font1: RUN x5 HELD x4 */
+    char path[24];   /* breadcrumb, drawn token-row right */
     char state[20];         /* bold top-right: READY/NO CLOCK/... */
     char now[24];           /* "NOW 19:08" or "NOW --:--" */
     char selected[28];      /* "SELECTED WORK" */
@@ -116,7 +119,7 @@ typedef struct {
     ui_list list; int has_list;
     int bonjour_stub;       /* nearby faces: view-only, no radio yet */
 } ui_model;
-/* Build any of the 45 faces. list may be NULL (built-in items). */
+/* Build any of the 47 faces. list may be NULL (built-in items). */
 void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
               const ui_list*list,ui_model*out);
 const char *ui_face_name(ui_face f);

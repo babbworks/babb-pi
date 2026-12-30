@@ -127,13 +127,14 @@ int main(void){
  grid_init(&g,codes,8); grid_view v; grid_view_build(&g,&v);
  CHECK(strstr(v.line_title,"SELECT")&&v.n_cand==8);
  CHECK(strstr(v.line_grid[0],"[0]"));
- /* app integration: punch, both1 opens code list, pick attaches tray facet */
+ /* app integration: punch, both1 menu (CODE preset), pick attaches tray facet */
  { static uint8_t b2[8192]; babb_journal jj; bj_init(&jj,b2,sizeof b2);
    babb_core cc; babb_init(&cc,7,bj_storage(&jj));
    babb_app a; app_init(&a,&cc);
    gesture gg; memset(&gg,0,sizeof gg);
    gg.kind=G_L1; gg.tick_occ=1000; gg.tick_commit=1010; app_gesture(&a,&gg);
-   gg.kind=G_BOTH1; app_gesture(&a,&gg); CHECK(a.mode==APP_GRID);
+   gg.kind=G_BOTH1; app_gesture(&a,&gg); CHECK(a.mode==APP_MENU);
+   gg.kind=G_RHOLD; app_gesture(&a,&gg); CHECK(a.mode==APP_GRID);
    gg.kind=G_R1; app_gesture(&a,&gg); /* list: -- none -- -> 01 */
    gg.kind=G_RHOLD; app_gesture(&a,&gg); /* pick 01, tray facet */
    CHECK(a.mode==APP_NORMAL);
