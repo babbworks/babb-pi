@@ -25,6 +25,7 @@ int menu_press(menu *m, plain_event ev, int rows) {
         else if (m->item == I_LOG) { m->v = V_LOG; m->page = 0; }
         else if (m->item == I_LOCK) { menu_home(m); return 1; }
         else if (m->item == I_FACE) { menu_home(m); return 2; }
+        else if (m->item == I_SET) { menu_home(m); return 3; }
         else menu_home(m);
         break;
     case V_TODAY:

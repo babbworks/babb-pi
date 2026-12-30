@@ -35,6 +35,14 @@ int main(void) {
     assert(p.held && p.count == 7 && p.kind == K_WORK);  /* held records nothing */
     plain_press(&p, EV_BOTH, 15); assert(!p.held);
 
+    plain k = {0};
+    k.keep_kind = 1;                                  /* the setting: same kind */
+    plain_press(&k, EV_B, 1); plain_press(&k, EV_A, 2); plain_press(&k, EV_B, 3);
+    plain_offer(&k); assert(k.state == ST_OUT && k.kind == K_TEACH);
+    plain_press(&k, EV_A, 4); assert(k.state == ST_IN && k.kind == K_TEACH);
+    plain_press(&k, EV_B, 5); k.keep_kind = 0;        /* back to WORK first */
+    plain_offer(&k); assert(k.kind == K_WORK);
+
     plain_buttons b; plain_buttons_init(&b);
     assert(run(&b, 1, 0, 100) == EV_NONE);              /* fires on release only */
     assert(run(&b, 0, 0, 100) == EV_A);

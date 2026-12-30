@@ -151,6 +151,7 @@ void lb_fold(logbook *l) {
     plain *p = &l->p, keep = *p;
     memset(p, 0, sizeof *p);
     p->kind = keep.kind; p->chosen = keep.chosen; p->held = keep.held;
+    p->keep_kind = keep.keep_kind;
     l->instance = l->begin_seq = 0;
     for (size_t i = 0; i < l->core.n_marks; i++) {
         const babb_mark *m = &l->core.marks[i];

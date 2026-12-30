@@ -549,7 +549,8 @@ Status: **owner decision** (the reading of the layout is a proposal).
 ### D-58 · 2026-12-30 — Interface choices gather in one settings list
 First one wanted: after OUT, whether the screen goes back to the first kind (WORK)
 or keeps the kind just recorded. It goes back today. More such choices are added
-into the same list over time. Not built yet.
+into the same list over time. Built as `SETUP` in the menu, list `SETTINGS`, first row `AFTER OUT`: `WORK`
+(as before, the default) or `SAME KIND`. A device setting, not a log entry.
 Words: "another option we'll need is whether after \"out' is selected for any kind
 of entry, the screen returns to first entry which is often work or it shows again
 the entry type that was just performed".

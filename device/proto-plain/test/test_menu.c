@@ -25,6 +25,9 @@ int main(void) {
     menu_press(&m, EV_B, 0); menu_press(&m, EV_B, 0);
     assert(m.item == I_LOCK && menu_press(&m, EV_A, 0) == 1 && m.v == V_HOME);
     menu_press(&m, EV_BOTH, 0); menu_press(&m, EV_BOTH, 0); assert(m.v == V_HOME);
+    menu_press(&m, EV_BOTH, 0);
+    for (int i = 0; i < I_SET; i++) menu_press(&m, EV_B, 0);
+    assert(menu_press(&m, EV_A, 0) == 3 && m.v == V_HOME);   /* settings */
 
     static logbook l;
     babb_storage s = { 0, nothing, nomark };

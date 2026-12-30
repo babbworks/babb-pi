@@ -52,7 +52,7 @@ static int pulse = P_BEAT;
 enum { L_EDGE, L_EDGES, L_DIGITS, L_SKY24, L_SKY12, L_SOLID, L_COUNT };
 static const char *const LOOK_NAME[] = {"LEFT EDGE", "BOTH EDGES", "DIGITS", "SKY 24", "SKY 12", "SOLID"};
 /* The FACE menu: which list is open (0 none), and the row under the cursor. */
-enum { PICK_NONE, PICK_ROOT, PICK_LOOK, PICK_PULSE };
+enum { PICK_NONE, PICK_ROOT, PICK_LOOK, PICK_PULSE, PICK_SET, PICK_AFTER };
 static int picking, pick_at;
 static uint32_t frames; /* moving-face redraws since power-up, for bench work */
 static int look;
@@ -373,7 +373,25 @@ static void stamp_tick(int home) {
 
 static void face_save();
 static void face(int started, int start_told, int ended, int end_told);
-static int pick_count() { return picking == PICK_ROOT ? 2 : picking == PICK_LOOK ? (int)L_COUNT : (int)P_COUNT; }
+static int pick_count() {
+    switch (picking) {
+    case PICK_LOOK: return L_COUNT;
+    case PICK_PULSE: return P_COUNT;
+    case PICK_SET: return 1; /* more settings join this list */
+    default: return 2;
+    }
+}
+
+/* A short list under a title; `in_use` marks the choice now held, or -1. */
+static void draw_choices(const char *head_, const char *const *word, int n, int in_use) {
+    title(head_);
+    for (int i = 0, y = 22; i < n; i++, y += 20) {
+        if (i == pick_at) fb.fillRect(0, y, 128, 20, TAB_);
+        if (i == in_use) fb.fillRect(0, y + 2, 3, 16, TFT_WHITE);
+        centred(y + 3, word[i]);
+    }
+    tab("OK", 0); tab("NEXT", 1);
+}
 
 /* Show the face as it would be, ticking, with the choice named below. */
 static void draw_preview() {
@@ -393,30 +411,42 @@ static void draw_preview() {
     tab("OK", 0); tab("NEXT", 1);
 }
 
+static void ui_save();
+
 static void draw_picker() {
-    static const char *const ROOT[] = {"LOOK", "PULSE"};
-    if (picking != PICK_ROOT) { draw_preview(); return; }
-    title("FACE");
-    for (int i = 0, y = 22; i < 2; i++, y += 20) {
-        if (i == pick_at) fb.fillRect(0, y, 128, 20, TAB_);
-        centred(y + 3, ROOT[i]);
-    }
-    tab("OK", 0); tab("NEXT", 1);
+    static const char *const FACES[] = {"LOOK", "PULSE"};
+    static const char *const SETS[] = {"AFTER OUT"};
+    static const char *const AFTER[] = {"WORK", "SAME KIND"};
+    if (picking == PICK_ROOT) draw_choices("FACE", FACES, 2, -1);
+    else if (picking == PICK_SET) draw_choices("SETTINGS", SETS, 1, -1);
+    else if (picking == PICK_AFTER) draw_choices("AFTER OUT", AFTER, 2, lg.p.keep_kind);
+    else draw_preview();
 }
 
 static void pick_press(plain_event ev) {
     if (ev == EV_B) pick_at = (pick_at + 1) % pick_count();
     else if (ev == EV_HOLD_A || ev == EV_HOLD_B) { /* back a step */
-        pick_at = picking == PICK_PULSE;
-        picking = picking == PICK_ROOT ? PICK_NONE : PICK_ROOT;
+        int was = picking;
+        picking = was == PICK_AFTER ? PICK_SET
+                  : was == PICK_LOOK || was == PICK_PULSE ? PICK_ROOT : PICK_NONE;
+        pick_at = was == PICK_PULSE;
     } else if (ev != EV_A) picking = PICK_NONE;
     else if (picking == PICK_ROOT) {
         picking = pick_at ? PICK_PULSE : PICK_LOOK;
         pick_at = picking == PICK_LOOK ? look : pulse;
+    } else if (picking == PICK_SET) {
+        picking = PICK_AFTER;
+        pick_at = lg.p.keep_kind;
     } else {
-        if (picking == PICK_LOOK) look = pick_at;
-        else pulse = pick_at;
-        face_save();
+        if (picking == PICK_AFTER) {
+            lg.p.keep_kind = pick_at;
+            plain_offer(&lg.p);
+            ui_save();
+        } else {
+            if (picking == PICK_LOOK) look = pick_at;
+            else pulse = pick_at;
+            face_save();
+        }
         picking = PICK_NONE;
     }
 }
@@ -439,7 +469,13 @@ static void value_head() {
 static int last_tz();
 
 /* Local wall time from the device clock; 0 if it has not been set. */
+static int32_t pose = -1; /* a preview's time, in half seconds of the day */
 static int wall(int *h, int *m, int *s, float *frac) {
+    if (pose >= 0) {
+        *h = pose / 7200 % 24; *m = pose / 120 % 60; *s = pose / 2 % 60;
+        *frac = pose % 2 ? 0.75f : 0.25f;
+        return 1;
+    }
     struct timeval tv;
     gettimeofday(&tv, NULL);
     if (tv.tv_sec < 1700000000) return 0;
@@ -452,6 +488,20 @@ static int wall(int *h, int *m, int *s, float *frac) {
 static uint16_t shade(uint16_t c, float level) {
     int r = (int)((c >> 11) * level), g = (int)(((c >> 5) & 63) * level), b = (int)((c & 31) * level);
     return (uint16_t)(r << 11 | g << 5 | b);
+}
+
+/* How the screen behaves is a device setting too; neither is a log entry. */
+static void ui_load() {
+    Preferences prefs;
+    if (!prefs.begin("ui", true)) return;
+    lg.p.keep_kind = prefs.getUChar("keep", 0) != 0;
+    prefs.end();
+}
+static void ui_save() {
+    Preferences prefs;
+    if (!prefs.begin("ui", false)) return;
+    prefs.putUChar("keep", (uint8_t)lg.p.keep_kind);
+    prefs.end();
 }
 
 /* The choice of face is a device setting; it is not written to the log. */
@@ -747,8 +797,9 @@ static void draw_ring() {
         {127, 65, 65, 73, 65, 65, 127},      /* log: the genesis square */
         {28, 34, 34, 127, 119, 119, 127},    /* lock */
         {28, 34, 73, 93, 73, 34, 28},        /* face */
+        {24, 127, 24, 0, 6, 127, 6},         /* settings */
         {8, 24, 63, 127, 63, 24, 8}};        /* back */
-    static const char *const WORD[I_COUNT] = {"TODAY", "LIST", "LOG", "LOCK", "FACE", "BACK"};
+    static const char *const WORD[I_COUNT] = {"TODAY", "LIST", "LOG", "LOCK", "FACE", "SETUP", "BACK"};
     for (int row = 0; row < 7; row++)
         for (int col = 0; col < 7; col++)
             if (ICON[mn.item][row] & (64 >> col)) fb.fillRect(22 + col * 12, 9 + row * 12, 12, 12, TFT_WHITE);
@@ -1096,6 +1147,7 @@ static void apply_log(plain_event ev) {
         int took = menu_press(&mn, ev, filtered(which));
         if (took == 1) lg.p.held = 1;
         if (took == 2) { picking = PICK_ROOT; pick_at = 0; }
+        if (took == 3) { picking = PICK_SET; pick_at = 0; }
         if (was == V_RECORD && mn.v == V_FIX)
             fix_from_home = 0, fix_begin(&fx, &lg, recs[which[mn.cursor - 1]].key, uptime_ms());
         done_at = 0;
@@ -1120,7 +1172,7 @@ static void apply_log(plain_event ev) {
         done_at = lg.p.state == ST_OUT ? millis() | 1 : 0;
         report(from);
     } else if (ev == EV_B || ev == EV_BOTH) done_at = 0;
-    if (lg.p.state == ST_OUT && !done_at && !lg.p.chosen) lg.p.kind = K_WORK;
+    if (!done_at) plain_offer(&lg.p);
 }
 
 static void apply(plain_event ev) {
@@ -1192,12 +1244,35 @@ static void serial_command(int c) {
         draw();
         lg.p = keep; show_rest = 0; asking = 0; failed_at = was;
     }
-    else if (c == 'g') { /* g<list><row>: open a FACE preview; writes nothing */
+    else if (c == 'g') { /* g<list><row>: open a FACE or settings list; writes nothing */
         int n = (int)Serial.parseInt();
-        picking = n / 10 == 2 ? PICK_PULSE : PICK_LOOK;
+        picking = n / 10 == 2 ? PICK_PULSE : n / 10 == 3 ? PICK_SET
+                  : n / 10 == 4 ? PICK_AFTER : PICK_LOOK;
         pick_at = n % 10 % pick_count();
         last_input = millis();
         draw();
+    }
+    else if (c == 'r') { /* r<n>: the menu ring at item n; writes nothing */
+        int n = (int)Serial.parseInt() % I_COUNT;
+        menu keep = mn;
+        mn.v = V_RING; mn.item = n; draw(); mn = keep;
+    }
+    else if (c == 'Y') { /* Y<half seconds>: working on the sky face at that time,
+                          * begun 1:12 earlier; writes nothing and sets no clock */
+        int32_t at = Serial.parseInt();
+        plain keep = lg.p;
+        int was_look = look, was_pulse = pulse, asked = asking;
+        int real = lb_clock(&lg, (int64_t)uptime_ms());
+        if (real >= 0) {
+            int begun = (at / 120 - 72 + 1440) % 1440;
+            lg.p.start_ms = (int64_t)uptime_ms() - ((real - begun + 1440) % 1440) * 60000ll;
+            lg.p.state = ST_IN; lg.p.kind = K_WORK; lg.p.held = 0; lg.p.start_told = 0;
+            look = L_SKY24; pulse = P_BEAT; asking = 0; stamp_count = 0; pose = at;
+            preview_until = millis() + 5000;
+            draw();
+            pose = -1;
+        }
+        lg.p = keep; look = was_look; pulse = was_pulse; asking = asked;
     }
     else if (c == 'l') look = (int)Serial.parseInt() % L_COUNT; /* face look */
     else if (c == 'z') { /* z<n>: preview a stamp; writes nothing */
@@ -1334,6 +1409,7 @@ void setup() {
         anchor_from_clock();
         while (lb_open_next(&lg, uptime_ms()) > 0) {} /* kinds declared since */
         stamped = lg.core.n_marks;
+        ui_load();
         /* the short telling: mark, re-enter, the 128, ready */
         static const int SHORT[] = {1, 4, 11, 16};
         skipping = 0;
@@ -1348,6 +1424,11 @@ void setup() {
 void loop() {
     apply(plain_buttons_poll(&btn, digitalRead(0) == LOW, digitalRead(47) == LOW, millis()));
     while (Serial.available()) serial_command(Serial.read());
+    if (mode == M_LOG && !done_at) { /* whatever replayed the log, offer what IN will record */
+        plain_kind was = lg.p.kind;
+        plain_offer(&lg.p);
+        if (was != lg.p.kind) draw();
+    }
     int home = mode == M_LOG && mn.v == V_HOME && !lg.p.held && !sheet.open;
     if (home && !asking && uptime_ms() >= snooze_until
         && watch_still_due(&lg, still_min * 60000ll, uptime_ms())) {
@@ -1373,7 +1454,7 @@ void loop() {
     if (picking && quiet > FIX_MS) { picking = PICK_NONE; draw(); }
     /* a menu left alone goes home, so a press on a dark screen is never lost in it */
     if (mn.v != V_HOME && quiet > (mn.v == V_FIX ? FIX_MS : DARK_MS)) { menu_home(&mn); draw(); }
-    if (done_at && millis() - done_at > DONE_MS) { done_at = 0; lg.p.kind = K_WORK; draw(); }
+    if (done_at && millis() - done_at > DONE_MS) { done_at = 0; plain_offer(&lg.p); draw(); }
     if (failed_at && millis() - failed_at > DONE_MS) { failed_at = 0; draw(); }
     /* only while out: punching out must stay a single press */
     if (SCREEN_STAYS_ON) { /* no auto-lock, no sleep */ }

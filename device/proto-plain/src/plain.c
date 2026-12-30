@@ -23,13 +23,17 @@ static void finish(plain *p, int64_t ms, int told) {
     mark(p, M_OUT, ms, told);
 }
 
+void plain_offer(plain *p) {
+    if (p->state == ST_OUT && !p->chosen && !p->keep_kind) p->kind = K_WORK;
+}
+
 void plain_press(plain *p, plain_event ev, int64_t ms) {
     if (ev == EV_BOTH) { p->held = !p->held; return; }
     if (p->held || (ev != EV_A && ev != EV_B)) return;
     switch (p->state) {
     case ST_OUT:
         /* the kind stays for the done screen, then offers plain work again */
-        if (!p->chosen) p->kind = K_WORK;
+        plain_offer(p);
         if (ev == EV_A) start(p, ms, 0);
         else { p->kind = (plain_kind)((p->kind + 1) % K_COUNT); p->chosen = 1; }
         break;
@@ -61,7 +65,7 @@ int plain_tell(plain *p, plain_end end, int minutes, int64_t now) {
     int64_t back = (int64_t)minutes * 60000;
     if (end == END_END) finish(p, now - back, 1);
     else if (p->state == ST_OUT) {
-        if (!p->chosen) p->kind = K_WORK;
+        plain_offer(p);
         start(p, now - back, 1);
     } else {
         /* with no pause since, the corrected start is now the latest event */

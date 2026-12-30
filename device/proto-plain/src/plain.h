@@ -18,6 +18,7 @@ typedef struct {
     plain_kind kind;
     int chosen;               /* kind picked since the last punch out */
     int held;                 /* hold screen: presses record nothing */
+    int keep_kind;            /* setting: after OUT offer the same kind, not WORK */
     /* the current stretch, or the last one once out */
     int64_t start_ms, end_ms, pause_ms;
     int64_t last_ms;          /* latest thing that happened in it */
@@ -28,6 +29,10 @@ typedef struct {
     plain_mark marks[PLAIN_MARKS]; /* ring: newest overwrite oldest */
     uint32_t count;           /* total marks made */
 } plain;
+
+/* While out with nothing picked, the kind on offer is the one a punch in
+ * records: WORK, or with keep_kind the last one. */
+void plain_offer(plain *p);
 
 void plain_press(plain *p, plain_event ev, int64_t ms);
 

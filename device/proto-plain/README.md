@@ -70,11 +70,18 @@ Braille cells, two header bytes (position; phase, estimate, roles, even parity).
 `src/stamp.c` derives it, matching `tool/materialize.py`; keep the two in step.
 Serial `z<0-5>` previews a stamp and writes nothing.
 
+`SETUP` in the menu opens `SETTINGS`, where interface choices gather. `AFTER OUT`:
+`WORK` (default) or `SAME KIND`, kept across restarts. Serial `g30`, `g40` show
+its lists and `r<n>` the menu ring, writing nothing.
+
+Serial `Y<half seconds of the day>` poses the working sky face at a chosen time,
+for captures; it writes nothing and does not set the clock.
+
 For testing the screen does not sleep or lock (`SCREEN_STAYS_ON`).
 
 Choices made for the trial, not decided: screen off after 15 s; a press on a dark
 screen still records; hold after 60 s quiet while out; both buttons held 1 s opens the hold,
-and also engages it; the kind returns to work after punching out.
+and also engages it; the kind on offer after punching out follows `AFTER OUT`.
 Two touching dots: left filled once started, right filled when done (shown 2 s).
 The pause bars sit in the right dot, the kind wedge in the left.
 
