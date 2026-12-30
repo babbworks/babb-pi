@@ -53,7 +53,7 @@ static void draw_icon(ui_icon ic,uint16_t col){
       ic==UI_ICON_NEARBY?"~":ic==UI_ICON_TOTALS?"=":ic==UI_ICON_TAG?">":"*";
     tft.drawString(g,8,8,1);}
 static void draw(){
-    ui_context ctx; char date_buf[24]="",time_buf[16]="";
+    static ui_context ctx; static char date_buf[24],time_buf[16]; date_buf[0]=time_buf[0]=0; /* static: ui_model+ctx overflow 8K loop stack */
     int log_full=journal_ok&&bjf_free(&journal)<200;
     app_ui_context(&app,mono_ms(),journal_ok,log_full,&ctx,date_buf,time_buf);
     /* rest/break counters from running REST instance */
@@ -65,7 +65,7 @@ static void draw(){
     if(face==UI_FACE_REST&&ctx.rest_sanctioned)
         face=(ctx.rest_set_min&&ctx.rest_elapsed_ms>(uint64_t)ctx.rest_set_min*60000)
              ?UI_FACE_BREAK_OVER:UI_FACE_BREAK;
-    ui_model m; ui_build(face,&core,&ctx,
+    static ui_model m; ui_build(face,&core,&ctx,
         (app.mode==APP_MENU||app.mode==APP_CODE_LIST||
          app.mode==APP_TOTALS||app.mode==APP_NEARBY)?&app.list:0,&m);
     tft.fillScreen(TFT_BLACK);

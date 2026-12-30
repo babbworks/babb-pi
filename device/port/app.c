@@ -8,8 +8,8 @@ void app_init(babb_app *a,babb_core *core){ memset(a,0,sizeof *a);
     {unsigned i; a->n_codes=9;
      for(i=0;i<9;i++) snprintf(a->codes[i],8,"%s",default_codes[i]);} }
 static void open_code_list(babb_app*a){
-    char items[UI_LIST_MAX][UI_ITEM_LEN]; const char*ptrs[UI_LIST_MAX];
-    const char*cp[64]; unsigned i,n;
+    static char items[UI_LIST_MAX][UI_ITEM_LEN]; static const char*ptrs[UI_LIST_MAX];
+    static const char*cp[64]; /* static: 1.7K would overflow loop stack */ unsigned i,n;
     for(i=0;i<a->n_codes;i++)cp[i]=a->codes[i];
     n=ui_code_list(a->core,cp,a->n_codes,items,UI_LIST_MAX);
     for(i=0;i<n;i++)ptrs[i]=items[i];

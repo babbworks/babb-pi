@@ -36,7 +36,7 @@ void ui_list_gesture(ui_list*l,gesture_kind k){
 /* Span accumulation for code/combo totals. */
 typedef struct{uint32_t inst;uint64_t begin;int cls;char assoc[8];int open;int held;} span;
 static unsigned totals_impl(const babb_core*c,uint64_t eval,ui_total_row*rows,unsigned max,int combo){
-    span sp[64]; unsigned nsp=0,nr=0; size_t i;
+    static span sp[64]; /* static: 2K span table off loop stack */ unsigned nsp=0,nr=0; size_t i;
     memset(sp,0,sizeof sp); memset(rows,0,sizeof *rows*max);
     for(i=0;i<c->n_marks;i++){const babb_mark*m=&c->marks[i];unsigned j;
         if(m->stratum==BABB_PROJECTED)continue;
