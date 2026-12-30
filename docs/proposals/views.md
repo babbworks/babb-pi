@@ -52,7 +52,7 @@ estimate except where those documents give a trigger.
 | Close and reopen the day | a day boundary | earlier; session and day still undecided |
 | Name and sign (genesis) | the opening | now |
 | Set the clock | an anchor | wanted, not built (only from the host) |
-| Correct a record | a later entry | wanted, not built |
+| Correct a record (start, end, kind; was and now before saving) | a later entry | built in the prototype |
 
 ## Device (not in the log)
 
