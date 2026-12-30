@@ -445,6 +445,87 @@ decision.** The name is held in the genesis mark (seven characters).
 
 ---
 
+**Approved 2026-12-30.** Quotes are Morgen's words from the session.
+
+### D-46 · 2026-12-30 — Tap does the act, hold qualifies it, both buttons step out
+A tap does the act. Holding the same button does it qualified (when, how long,
+what kind). Both buttons step out. A hold with nothing to offer says so.
+Words: "rebuild things based on this map and logic of pressesa nd holds".
+Status: **owner decision** (approved as written, 2026-12-30: "approve those
+decisions").
+
+### D-47 · 2026-12-30 — In a hold list, acts sit above a bar and places below it
+Titles sit on their own shaded ground so they do not read as choices.
+Words: "actions versus destinations looks good"; "bolding or background shading
+slightly so it's clear they are not part of the menu options".
+Status: **owner decision** (approved as written, 2026-12-30: "approve those
+decisions").
+
+### D-48 · 2026-12-30 — A record is corrected by a later statement, previewed first
+The correction is reported and then confirmed; the original entry stays. The
+result is shown before anything is written.
+Words: "start correcting a record with a preview before it writes".
+Status: **owner decision** (approved as written, 2026-12-30: "approve those
+decisions").
+
+### D-49 · 2026-12-30 — Rest can have a length, a pause can be named a break, and Babb may ask "still in?"
+Extends D-27 and D-41. Nothing ends by itself. The 120-minute threshold for asking
+is the assistant's choice and untested.
+Words: "build still working and rest length"; "provide for user to easily
+designate pause as break".
+Status: **owner decision** (approved as written, 2026-12-30: "approve those
+decisions").
+
+### D-50 · 2026-12-30 — The main screen is a clock and your record at once
+Hours in the left circle, minutes in the right; the fill shows the record. The
+right ring fills over each minute, in white. Start and pause times are dim so they
+do not compete with the clock.
+Words: "build A with the filling ring"; "agreed to 1 and 2".
+Status: **owner decision** (approved as written, 2026-12-30: "approve those
+decisions").
+
+### D-51 · 2026-12-30 — One meaning per colour; the kind shows as an icon at top left
+White: work and the passing minute. Purple: TEACH. Blue: LEARN. Amber: rest
+counting down. Green: BREAK. The kind word at bottom right stays white. The top
+line is not spent on the kind's name.
+Words: "resume wind down timer is same blue as our teach or learn so a small
+conflict"; "it may not make sense to lose our top bar to the word"; "keep that
+same" (the bottom-right word).
+Status: **owner decision** (approved as written, 2026-12-30: "approve those
+decisions").
+
+### D-52 · 2026-12-30 — Looks and pulses are a growing set, to be settled by research
+They are provisional in name and number. Power use and extreme use cases, measured
+on the bench and with users, shape them. No power figures exist yet. The defaults
+(LEFT EDGE, ICON BEAT) are the assistant's proposal. See
+[`proposals/face-options.md`](proposals/face-options.md).
+Words: "we dont' have to chose we can grow a menu"; "shaped, abelled etc based on
+realy research and bench studies".
+Status: **owner decision** (approved as written, 2026-12-30: "approve those
+decisions").
+
+### D-53 · 2026-12-30 — While paused, a coloured ring replaces the word
+With a rest length or a break, the top line shows only the time and the kind icon
+stays. With neither, the ring is grey and the line says REST. Colour alone is weak
+in sunlight and for colour-blind users; to be tested.
+Words: "doall those changes".
+Status: **owner decision** (approved as written, 2026-12-30: "approve those
+decisions").
+
+### D-54 · 2026-12-30 — The log keeps click time; wall time is declared beside it
+Each entry holds milliseconds since power-up and which power-up. Durations come
+only from these. Setting the clock is its own entry and rewrites nothing. This
+records the existing device design (`device/docs/09-reliable-experience.md`).
+Words: "are we sure the log stories based on wall clock".
+Status: **owner decision** (approved as written, 2026-12-30: "approve those
+decisions").
+
+**Not decided yet:** whether the first press on a dark screen only wakes it (the
+screen is held on for testing); what happens as the log nears its 512-entry limit;
+where real weather would come from (the sky looks are simulated).
+
+---
+
 ## Retired / Superseded
 
 *(none yet)*
