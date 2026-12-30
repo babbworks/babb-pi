@@ -140,7 +140,9 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
     memset(out,0,sizeof *out); out->face=face;
     out->icon=fam_icon(face); out->color565=fam_color(face);
     out->bonjour_stub=(face>=33&&face<=39);
-    snprintf(out->state,sizeof out->state,"%s",ui_face_name(face));
+    snprintf(out->state,sizeof out->state,"%s",face==UI_FACE_COUNTING||face==UI_FACE_LAP?"WORK":face==UI_FACE_POWER_BACK?"POWER":face==UI_FACE_HOME_NO_CLOCK?"NO CLOCK":face==UI_FACE_REST_OR_BREAK?"REST?":face==UI_FACE_PICK_CODE?"CODE":face==UI_FACE_TOTALS_TODAY||face==UI_FACE_TOTALS_CODE||face==UI_FACE_TOTALS_TAG||face==UI_FACE_TOTALS_COMBO?"TOTALS":face==UI_FACE_MASTER_WEEK?"WEEK":face==UI_FACE_MASTER_MONTH?"MONTH":face==UI_FACE_CLOSE_DAY?"CLOSE?":face==UI_FACE_CLOCK_SET?"CLOCK":face==UI_FACE_MAKE_LOG?"MAKE LOG":ui_face_name(face));
+    snprintf(out->header_time,sizeof out->header_time,"%s",ctx->anchored&&ctx->time_str?ctx->time_str:"--:--");
+    out->token=UI_TOKEN_PUNCHED; snprintf(out->token_label,16,"PUNCHED");
     snprintf(out->now,sizeof out->now,"NOW %s",
         ctx->anchored&&ctx->time_str?ctx->time_str:"--:--");
     snprintf(out->selected,sizeof out->selected,"SELECTED %s",
@@ -202,12 +204,12 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
     case UI_FACE_REST: case UI_FACE_BREAK: case UI_FACE_BREAK_OVER:{
         uint64_t set=(uint64_t)ctx->rest_set_min*60000;
         ui_fmt_dur(ctx->rest_elapsed_ms,out->big,sizeof out->big);
-        if(set){fmt_min(set,b1,sizeof b1);snprintf(out->lines[0],32,"SET FOR %s",b1);
+        if(set){fmt_min(set,b1,sizeof b1);snprintf(out->lines[0],32,"SET %s",b1);
             if(ctx->rest_elapsed_ms<set){ui_fmt_dur(set-ctx->rest_elapsed_ms,b1,sizeof b1);
                 snprintf(out->lines[1],32,"LEFT %s",b1);L(out,2,"OVER --");}
             else{ui_fmt_dur(ctx->rest_elapsed_ms-set,b1,sizeof b1);
                 L(out,1,"LEFT 0:00:00");snprintf(out->lines[2],32,"OVER +%s",b1);}}
-        else{L(out,0,"SET FOR --");L(out,1,"LEFT --");L(out,2,"OVER --");}
+        else{L(out,0,"SET --");L(out,1,"LEFT --");L(out,2,"OVER --");}
         break;}
     case UI_FACE_PICK_CODE: L(out,0,"letter = company");
         L(out,1,"number = work");break;
@@ -278,4 +280,24 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         L(out,2,"export / archive first");break;
     default: break;
     }
+
+    /* Budget derivation: <=3 rows from lines; dense TODAY/totals. */
+    {int i; for(i=0;i<UI_ROWS&&out->lines[i][0];i++){
+        char *sp=strrchr(out->lines[i],' ');
+        if(sp&&sp!=out->lines[i]){snprintf(out->rows[i].label,16,"%.*s",(int)(sp-out->lines[i]),out->lines[i]);
+            snprintf(out->rows[i].value,16,"%.15s",sp+1);}
+        else snprintf(out->rows[i].label,16,"%.15s",out->lines[i]);
+        out->rows[i].sym=-1; out->n_rows++;}
+     for(i=UI_ROWS;i<UI_LINES;i++)out->lines[i][0]=0; /* budget enforced */
+     if(strlen(out->hint)>20)out->hint[20]=0;
+     if(face==UI_FACE_HOME_TODAY||face==UI_FACE_TOTALS_TODAY){
+        out->dense=1;
+        for(i=0;i<6;i++){fmt_min(t.by_class_ms[i],b1,sizeof b1);
+            out->dense_rows[i].sym=i; out->dense_rows[i].token=UI_TOKEN_PUNCHED;
+            snprintf(out->dense_rows[i].label,16,"%.15s",ctx->selected_code?ctx->selected_code:"--");
+            snprintf(out->dense_rows[i].value,16,"%.15s",b1);}
+        out->n_dense=6;
+        fmt_min(t.work_incl_related_ms,b1,sizeof b1);
+        snprintf(out->rows[0].label,16,"WORK+REL");snprintf(out->rows[0].value,16,"%.15s",b1);
+        out->rows[0].sym=-1; if(!out->n_rows)out->n_rows=1;}}
 }

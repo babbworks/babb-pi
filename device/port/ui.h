@@ -13,6 +13,7 @@ extern "C" {
 #endif
 #include "../core/babb.h"
 #include "gesture.h"
+#include "icons.h"
 typedef enum {
  UI_FACE_START_HOLD=1, UI_FACE_START_AUTO, UI_FACE_LAUNCH_NO_LOG,
  UI_FACE_MAKE_LOG, UI_FACE_LOG_MADE, UI_FACE_POWER_BACK,
@@ -61,8 +62,20 @@ typedef struct {
     uint64_t tag_wait_left_ms;
     int totals_window;      /* 0 today 1 week 2 month 3 all */
 } ui_context;
+/* True-scale budget (lab): header state<=7 + bare time / rule /
+ * one big / <=3 label-value rows / rule / hint<=20. Dense faces
+ * (TODAY/totals/history/lists) use dense_rows: smooth font when
+ * available, bitmap font1 fallback stated in firmware. */
+#define UI_ROWS 3
+#define UI_DENSE_ROWS 8
+typedef enum { UI_TOKEN_NONE=0,UI_TOKEN_PUNCHED,UI_TOKEN_REPORTED,UI_TOKEN_PLANNED } ui_token;
+typedef struct { char label[16]; char value[16]; int sym; /*-1 none, else ui_sym*/ ui_token token; } ui_row;
 typedef struct {
     ui_face face; ui_icon icon; uint16_t color565;
+    char header_time[8];    /* bare "19:08" or "--:--" */
+    ui_row rows[UI_ROWS]; unsigned n_rows;
+    ui_row dense_rows[UI_DENSE_ROWS]; unsigned n_dense; int dense;
+    ui_token token; char token_label[16]; /* provenance column */
     char state[20];         /* bold top-right: READY/NO CLOCK/... */
     char now[24];           /* "NOW 19:08" or "NOW --:--" */
     char selected[28];      /* "SELECTED WORK" */

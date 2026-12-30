@@ -34,7 +34,7 @@ int main(void){
     /* rest/break counters */
     {ui_context c2=ctx;c2.rest_elapsed_ms=12*60000;c2.rest_set_min=15;
      ui_model m;ui_build(UI_FACE_BREAK,&core,&c2,0,&m);
-     CHECK(strstr(m.lines[0],"SET FOR"));CHECK(strstr(m.lines[1],"LEFT"));
+     CHECK(strstr(m.lines[0],"SET "));CHECK(!strstr(m.lines[0],"SET FOR"));CHECK(strstr(m.lines[1],"LEFT"));
      c2.rest_elapsed_ms=18*60000;ui_build(UI_FACE_BREAK_OVER,&core,&c2,0,&m);
      CHECK(strstr(m.lines[2],"OVER +"));}
     /* punch + facet, code list recent-first, totals */
@@ -73,6 +73,14 @@ int main(void){
     /* bonjour stub labelled */
     {ui_model m;ui_build(UI_FACE_NEARBY_LOOKING,&core,&ctx,0,&m);
      CHECK(m.bonjour_stub);CHECK(strstr(m.lines[2],"view only"));}
+    {ui_model m;int f;for(f=1;f<=45;f++){ui_build((ui_face)f,&core,&ctx,0,&m);
+        CHECK(m.n_rows<=3);CHECK(strlen(m.hint)<=20);CHECK(strlen(m.state)<=8);
+        CHECK(m.header_time[0]);CHECK(!m.lines[3][0]);}
+    ui_build(UI_FACE_HOME_TODAY,&core,&ctx,0,&m);
+    CHECK(m.dense&&m.n_dense==6);CHECK(m.dense_rows[0].sym==0);
+    CHECK(m.dense_rows[1].sym==1);CHECK(m.token==UI_TOKEN_PUNCHED);
+    CHECK(SYM_LEARN[1]!=SYM_TEACH[1]); /* wedges opposite, no tray */
+    CHECK(ICON_MENU[1]&&ICON_DAY_CLOSE[5]);}
     printf("ui: %d checks, %d failures\n",checks,fails);
     return fails?1:0;
 }
