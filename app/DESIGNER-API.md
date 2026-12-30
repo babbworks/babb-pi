@@ -1,0 +1,3 @@
+# babb-pi Designer API Map (proposal)
+Every mechanism: manipulation points, range/default, who may change, edges, relationships.
+Sequencer lanes order/bounds/rate/stub/overflow; journal format/capacity/archive; time tiers/anchor/intended-entered; kinds primaries+TRAVEL; accounting 7 points/28 pairs/56 directional, IN left OUT right, quick pending tray; count units list/custom; collections identity/memory/tasks/notes/lists/people/places/codes/grants/preferences; learning T0-T3 evidence-pattern-rule-score; devices discovery/pairing/capabilities; profile manifest deploy; sync/conflict citation. PI proposes, log seals, silence never yes, model reported/projected only.
