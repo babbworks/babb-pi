@@ -35,56 +35,54 @@ void ui_list_gesture(ui_list*l,gesture_kind k){
     case G_RHOLD: l->result=UI_LIST_PICKED; break;
     case G_LHOLD: case G_BOTH1: l->result=UI_LIST_LEFT; break;
     default: break; } }
-/* Span accumulation for code/combo totals. */
-typedef struct{uint32_t inst;uint64_t begin;int cls;char assoc[8];int open;int held;} span;
-static unsigned totals_impl(const babb_core*c,uint64_t eval,ui_total_row*rows,unsigned max,int combo){
-    static span sp[64]; /* static: 2K span table off loop stack */ unsigned nsp=0,nr=0; size_t i;
+/* Span accumulation for code/tag/combo totals. Two-pass in one
+ * replay: spans keep begin seq; facet (tray tag or correction,
+ * D-18) citing that seq supersedes assoc, latest wins, even for
+ * closed spans. Held segments never accrue. by_code/combo use
+ * facet-resolved assoc; by_tag uses facet assoc only (NO TAG). */
+typedef struct{uint32_t inst,seq;uint64_t seg,accum;int cls,state;/*0 open 1 held 2 done*/
+    char assoc[8],tag[8];int has_tag;} span;
+static void add_row(ui_total_row*rows,unsigned max,unsigned*nr,const char*key,uint64_t d){
+    unsigned r;for(r=0;r<*nr;r++)if(!strcmp(rows[r].key,key))break;
+    if(r==*nr&&*nr<max){snprintf(rows[*nr].key,20,"%s",key);(*nr)++;}
+    if(r<max)rows[r].ms+=d;}
+static unsigned totals_impl(const babb_core*c,uint64_t eval,ui_total_row*rows,unsigned max,int kind){
+    static span sp[128]; unsigned nsp=0,nr=0,j; size_t i;
     memset(sp,0,sizeof sp); memset(rows,0,sizeof *rows*max);
-    for(i=0;i<c->n_marks;i++){const babb_mark*m=&c->marks[i];unsigned j;
+    for(i=0;i<c->n_marks;i++){const babb_mark*m=&c->marks[i];span*t=0;
         if(m->stratum==BABB_PROJECTED)continue;
-        if(m->phase==BABB_BEGIN||m->phase==BABB_LAP){
-            if(m->phase==BABB_LAP)for(j=0;j<nsp;j++)if(sp[j].open&&sp[j].inst==m->instance){
-                /* close predecessor below via end handling */
-                sp[j].open=2;}
-            if(nsp<64){span*s=&sp[nsp++];s->inst=m->phase==BABB_LAP?m->instance2:m->instance;
-                s->begin=m->tick_occ;s->cls=m->cls;s->open=1;
-                snprintf(s->assoc,sizeof s->assoc,"%s",m->assoc);}
-            if(m->phase==BABB_LAP)for(j=0;j<nsp;j++)if(sp[j].open==2){
-                sp[j].open=0; /* duration added at end pass marker */
-                /* store end in begin2 via held flag reuse: use rows add now */
-                {char key[20];uint64_t d=m->tick_occ>sp[j].begin?m->tick_occ-sp[j].begin:0;unsigned r;
-                 if(combo)snprintf(key,sizeof key,"%s %s",sp[j].assoc[0]?sp[j].assoc:"NO CODE",babb_class_name(sp[j].cls));
-                 else snprintf(key,sizeof key,"%s",sp[j].assoc[0]?sp[j].assoc:"NO CODE");
-                 for(r=0;r<nr;r++)if(!strcmp(rows[r].key,key))break;
-                 if(r==nr&&nr<max){snprintf(rows[nr].key,20,"%s",key);nr++;}
-                 if(r<max)rows[r].ms+=d;}}
-        } else if(m->phase==BABB_FACET){
-            for(j=0;j<nsp;j++)if(sp[j].open==1&&m->assoc[0])
-                snprintf(sp[j].assoc,sizeof sp[j].assoc,"%s",m->assoc);
-        } else if(m->phase==BABB_SUSPEND){
-            for(j=0;j<nsp;j++)if(sp[j].open==1&&sp[j].inst==m->instance)sp[j].held=1;
-        } else if(m->phase==BABB_RESUME){
-            for(j=0;j<nsp;j++)if(sp[j].open==1&&sp[j].inst==m->instance)sp[j].held=0;
-        } else if(m->phase==BABB_END||m->phase==BABB_DISPOSITION){
-            for(j=0;j<nsp;j++)if(sp[j].open==1&&sp[j].inst==m->instance){
-                char key[20];uint64_t d=m->tick_occ>sp[j].begin?m->tick_occ-sp[j].begin:0;unsigned r;
-                sp[j].open=0;
-                if(combo)snprintf(key,sizeof key,"%s %s",sp[j].assoc[0]?sp[j].assoc:"NO CODE",babb_class_name(sp[j].cls));
-                else snprintf(key,sizeof key,"%s",sp[j].assoc[0]?sp[j].assoc:"NO CODE");
-                for(r=0;r<nr;r++)if(!strcmp(rows[r].key,key))break;
-                if(r==nr&&nr<max){snprintf(rows[nr].key,20,"%s",key);nr++;}
-                if(r<max)rows[r].ms+=d;}
-        } }
-    {unsigned j;for(j=0;j<nsp;j++)if(sp[j].open==1&&!sp[j].held){
-        char key[20];uint64_t d=eval>sp[j].begin?eval-sp[j].begin:0;unsigned r;
-        if(combo)snprintf(key,sizeof key,"%s %s",sp[j].assoc[0]?sp[j].assoc:"NO CODE",babb_class_name(sp[j].cls));
-        else snprintf(key,sizeof key,"%s",sp[j].assoc[0]?sp[j].assoc:"NO CODE");
-        for(r=0;r<nr;r++)if(!strcmp(rows[r].key,key))break;
-        if(r==nr&&nr<max){snprintf(rows[nr].key,20,"%s",key);nr++;}
-        if(r<max)rows[r].ms+=d;}}
+        for(j=0;j<nsp;j++)if(sp[j].inst==m->instance)t=&sp[j];
+        if(m->phase==BABB_BEGIN&&!t&&nsp<128){t=&sp[nsp++];t->inst=m->instance;
+            t->seq=m->seq;t->seg=m->tick_occ;t->cls=m->cls;
+            snprintf(t->assoc,8,"%s",m->assoc);}
+        else if(m->phase==BABB_LAP){
+            if(t&&t->state==0)t->accum+=m->tick_occ>t->seg?m->tick_occ-t->seg:0;
+            if(t)t->state=2;
+            if(nsp<128){t=&sp[nsp++];t->inst=m->instance2;t->seq=m->seq;
+                t->seg=m->tick_occ;t->cls=m->cls;
+                snprintf(t->assoc,8,"%s",m->assoc);}}
+        else if(m->phase==BABB_FACET){
+            for(j=0;j<nsp;j++)if(sp[j].seq==m->cite){
+                snprintf(sp[j].assoc,8,"%s",m->assoc);
+                snprintf(sp[j].tag,8,"%s",m->assoc);sp[j].has_tag=1;}}
+        else if(t&&m->phase==BABB_SUSPEND&&t->state==0){
+            t->accum+=m->tick_occ>t->seg?m->tick_occ-t->seg:0;t->state=1;}
+        else if(t&&m->phase==BABB_RESUME&&t->state==1){
+            t->seg=m->tick_occ;t->state=0;}
+        else if(t&&(m->phase==BABB_END||m->phase==BABB_DISPOSITION)&&t->state!=2){
+            if(t->state==0)t->accum+=m->tick_occ>t->seg?m->tick_occ-t->seg:0;
+            t->state=2;}}
+    for(j=0;j<nsp;j++){uint64_t d=sp[j].accum;char key[20];
+        if(sp[j].state==0&&eval>sp[j].seg)d+=eval-sp[j].seg;
+        if(kind==2)snprintf(key,20,"%s %s",sp[j].assoc[0]?sp[j].assoc:"NO CODE",
+                            babb_class_name(sp[j].cls));
+        else if(kind==1)snprintf(key,20,"%s",sp[j].has_tag&&sp[j].tag[0]?sp[j].tag:"NO TAG");
+        else snprintf(key,20,"%s",sp[j].assoc[0]?sp[j].assoc:"NO CODE");
+        add_row(rows,max,&nr,key,d);}
     return nr;}
 unsigned ui_totals_by_code(const babb_core*c,uint64_t e,ui_total_row*r,unsigned m){return totals_impl(c,e,r,m,0);}
-unsigned ui_totals_combo(const babb_core*c,uint64_t e,ui_total_row*r,unsigned m){return totals_impl(c,e,r,m,1);}
+unsigned ui_totals_by_tag(const babb_core*c,uint64_t e,ui_total_row*r,unsigned m){return totals_impl(c,e,r,m,1);}
+unsigned ui_totals_combo(const babb_core*c,uint64_t e,ui_total_row*r,unsigned m){return totals_impl(c,e,r,m,2);}
 unsigned ui_code_list(const babb_core*c,const char*const*codes,unsigned nc,
                       char items[][UI_ITEM_LEN],unsigned max){
     unsigned n=0; size_t i;
@@ -198,11 +196,11 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         Lf(out,4,"LAST %s",ctx->last_punch?ctx->last_punch:"--");
         L(out,5,"LOG OK");break;
     case UI_FACE_MENU: if(!out->has_list){static const char*mi[]=
-        {"TOTALS","PICK CODE","NEARBY","CLOSE DAY","HOW CODES READ"};
-        ui_list_init(&out->list,mi,5);out->has_list=1;
-        out->list.icons[0]=IC_TOTALS;out->list.icons[1]=IC_CODE;
-        out->list.icons[2]=IC_NEARBY;out->list.icons[3]=IC_DAY_CLOSE;
-        out->list.icons[4]=IC_CODE;}
+        {"TOTALS","TODAY","PICK CODE","NEARBY","CLOSE DAY","HOW CODES READ"};
+        ui_list_init(&out->list,mi,6);out->has_list=1;
+        out->list.icons[0]=IC_TOTALS;out->list.icons[1]=IC_LAP;
+        out->list.icons[2]=IC_CODE;out->list.icons[3]=IC_NEARBY;
+        out->list.icons[4]=IC_DAY_CLOSE;out->list.icons[5]=IC_CODE;}
         snprintf(out->hint,36,"R/L move Rh pick");break;
     case UI_FACE_COUNTING: case UI_FACE_LAP:
         ui_fmt_dur(t.run_ms,out->big,sizeof out->big);
@@ -214,9 +212,12 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         break;
     case UI_FACE_HELD: L(out,0,"HELD");L(out,1,"WAITING ON YOU");
         snprintf(out->status,20,"HELD x%u",t.suspended_instances);
-        snprintf(out->hint,36,"R resume");break;
-    case UI_FACE_REST_OR_BREAK: L(out,0,"L REST");L(out,1,"R BREAK");
-        snprintf(out->hint,36,"L rest R break");break;
+        snprintf(out->hint,36,out->has_list?"R/L move Rh pick":"R resume both offer");break;
+    case UI_FACE_REST_OR_BREAK:
+        if(out->has_list){L(out,0,"SET SPAN");
+            snprintf(out->hint,36,"R/L move Rh pick");}
+        else{L(out,0,"L REST");L(out,1,"R BREAK");
+            snprintf(out->hint,36,"L rest R break");}break;
     case UI_FACE_REST: case UI_FACE_BREAK: case UI_FACE_BREAK_OVER:{
         uint64_t set=(uint64_t)ctx->rest_set_min*60000;
         ui_fmt_dur(ctx->rest_elapsed_ms,out->big,sizeof out->big);
@@ -231,9 +232,9 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         L(out,1,"number work");break;
     case UI_FACE_TAG_WAITING:
         Lf(out,0,"TAG %s ?",ctx->selected_code?ctx->selected_code:"--");
-        ui_fmt_dur(ctx->tag_wait_left_ms,b1,sizeof b1);
-        snprintf(out->lines[1],32,"LEFT %.12s",b1);
-        snprintf(out->hint,36,"Rh tag Lh drop");break;
+        snprintf(out->lines[1],32,"LEFT %llus",
+            (unsigned long long)((ctx->tag_wait_left_ms+999)/1000));
+        snprintf(out->hint,36,"both code pick");break;
     case UI_FACE_CODES_READ: L(out,0,"G-07");L(out,1,"G company");
         L(out,2,"07 work");break;
     case UI_FACE_TOTALS_TODAY: case UI_FACE_MASTER_ALL:
@@ -254,6 +255,7 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
     case UI_FACE_TOTALS_COMBO:{
         ui_total_row rows[UI_LINES]; unsigned nr,i;
         nr=face==UI_FACE_TOTALS_COMBO?ui_totals_combo(c,ctx->eval_tick,rows,UI_LINES)
+           :face==UI_FACE_TOTALS_TAG?ui_totals_by_tag(c,ctx->eval_tick,rows,UI_LINES)
                                      :ui_totals_by_code(c,ctx->eval_tick,rows,UI_LINES);
         if(!nr)L(out,0,"NO CODE 0m");
         out->dense=1;
@@ -266,9 +268,9 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         snprintf(out->hint,36,"held separate");
         break;}
     case UI_FACE_MASTER_PICK: if(!out->has_list){static const char*mi[]=
-        {"TODAY","THIS WEEK","THIS MONTH","ALL TIME"};
-        ui_list_init(&out->list,mi,4);out->has_list=1;
-        {int i;for(i=0;i<4;i++)out->list.icons[i]=IC_TOTALS;}}
+        {"TODAY","BY CODE","BY TAG","COMBO","THIS WEEK","THIS MONTH","ALL TIME"};
+        ui_list_init(&out->list,mi,7);out->has_list=1;
+        {int i;for(i=0;i<7;i++)out->list.icons[i]=IC_TOTALS;}}
         snprintf(out->hint,36,"R/L move Rh pick");
         break;
     case UI_FACE_NEARBY_LOOKING: L(out,0,"looking...");L(out,1,"shares nothing");
@@ -335,5 +337,7 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         snprintf(out->rows[0].label,16,"WORK+REL");snprintf(out->rows[0].value,16,"%.15s",b1);
         out->rows[0].sym=-1; out->n_rows=1;
         if(face!=UI_FACE_HOME_TODAY)
-            snprintf(out->hint,sizeof out->hint,"held separate");}}
+            snprintf(out->hint,sizeof out->hint,"held separate");
+        else if(out->has_list)
+            snprintf(out->hint,sizeof out->hint,"Rh fix Lh leave");}}
 }

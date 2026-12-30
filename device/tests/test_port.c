@@ -47,7 +47,10 @@ int main(void){
     o.kind=G_RHOLD;o.tick_occ=240000;o.tick_commit=240600; app_gesture(&a,&o);
     CHECK(a.mode==APP_REST_SELECT);
     o.kind=G_R1;o.tick_occ=241000;o.tick_commit=241400; app_gesture(&a,&o);
+    CHECK(a.mode==APP_REST_SPAN); /* span selection (D-27) */
+    o.kind=G_RHOLD;o.tick_occ=242000;o.tick_commit=242400; app_gesture(&a,&o);
     CHECK(a.running_cls==BABB_REST&&c.marks[c.n_marks-1].sanctioned==1);
+    CHECK(c.marks[c.n_marks-1].provided_min==30); /* BREAK default span */
     CHECK(c.marks[c.n_marks-1].tick_occ==240000); /* rest occ latched */
     CHECK(sf.stubs==sf.marks&&sf.stubs==(unsigned)c.n_marks); /* stub-first */
     /* view today framing */

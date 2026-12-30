@@ -117,6 +117,11 @@ uint32_t babb_punch_citing(babb_core *c, babb_class cls, uint32_t assembly_seq,
 /* Tray facet (D-29): only while tray open; -1 if closed (reflect path). */
 int babb_tray_facet(babb_core *c, const char *assoc, uint16_t provided_min);
 void babb_tray_close(babb_core *c); /* screen sleep / home */
+/* Correction (D-18): reported facet citing the punch seq it
+ * supersedes; latest facet for a cite wins in folds/totals.
+ * assoc "" clears the code. Never edits the cited mark. */
+int babb_correct_assoc(babb_core *c, uint32_t cite_seq, const char *assoc,
+                       uint64_t occ, uint64_t commit);
 /* Reflect disposition pronouncement (D-26): reported, cites pause mark. */
 int babb_disposition(babb_core *c, uint32_t instance, uint64_t effective_tick,
                      uint64_t commit);

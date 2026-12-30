@@ -127,6 +127,8 @@ const char *ui_icon_name(ui_icon i);
 typedef struct { char key[20]; uint64_t ms; } ui_total_row;
 unsigned ui_totals_by_code(const babb_core*c,uint64_t eval,
                            ui_total_row*rows,unsigned max);
+unsigned ui_totals_by_tag(const babb_core*c,uint64_t eval,
+                          ui_total_row*rows,unsigned max);
 unsigned ui_totals_combo(const babb_core*c,uint64_t eval,
                          ui_total_row*rows,unsigned max);
 /* Recent-first code list: last used first, then configured,

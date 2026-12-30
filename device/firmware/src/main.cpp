@@ -71,7 +71,9 @@ static void draw(){
              ?UI_FACE_BREAK_OVER:UI_FACE_BREAK;
     static ui_model m; ui_build(face,&core,&ctx,
         (app.mode==APP_MENU||app.mode==APP_CODE_LIST||
-         app.mode==APP_TOTALS||app.mode==APP_NEARBY)?&app.list:0,&m);
+         app.mode==APP_TOTALS||app.mode==APP_NEARBY||
+         app.mode==APP_HELD_OFFER||app.mode==APP_REST_SPAN||
+         app.mode==APP_HISTORY||app.mode==APP_CORRECT)?&app.list:0,&m);
     /* Colour roles: PRIMARY data, MUTED labels/hint, accent
      * state/token/icon/cursor, RULE hairlines (ui.h). */
     tft.fillScreen(UI_COL_BG);
@@ -167,8 +169,10 @@ void loop(){
         last_act=mono_ms(); draw(); }
     if(app.mode!=APP_START&&!app.sleeping&&mono_ms()-last_act>60000){
         app.sleeping=1;app.mode=APP_SLEEP;draw();} /* sleep face */
+    if(app_tick(&app,mono_ms()))draw();
     if(mono_ms()-last_draw>1000){last_draw=mono_ms();
-        if(app.running||app.mode==APP_SLEEP)draw();}
+        if(app.running||app.mode==APP_SLEEP||
+           app.mode==APP_TAG_WAIT||app.mode==APP_LAP)draw();}
     /* USB serial: "ANCHOR <epoch_min> <tz_offset_min>" (babb-sync;
      * recorded as journal mark), "EXPORT"
      * (streaming JSONL from the journal partition), "STATUS", or

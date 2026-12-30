@@ -14,7 +14,15 @@ extern "C" {
 #include "ui.h"
 typedef enum { APP_NORMAL=0, APP_REST_SELECT, APP_HOME, APP_LOCKED,
  APP_CODE_LIST, APP_GRID=APP_CODE_LIST, APP_MENU, APP_TOTALS,
- APP_SLEEP, APP_DAY_CLOSE, APP_NEARBY, APP_START, APP_FACE } app_mode;
+ APP_SLEEP, APP_DAY_CLOSE, APP_NEARBY, APP_START, APP_FACE,
+ APP_LAP,        /* lap transient face, punch never gated */
+ APP_TAG_WAIT,   /* tray open, tag countdown (D-29) */
+ APP_HELD_OFFER, /* disposition offers, none forced (D-26) */
+ APP_REST_SPAN,  /* provided-span selection (D-27) */
+ APP_HISTORY,    /* TODAY instance list */
+ APP_CORRECT } app_mode; /* code list correcting a cited punch */
+#define APP_LAP_MS 1500
+#define APP_TAG_MS 30000
 typedef struct {
     babb_core *core;
     uint32_t running;      /* current instance, 0 none */
@@ -27,6 +35,9 @@ typedef struct {
     ui_list list; char codes[64][8]; unsigned n_codes;
     char selected_code[8]; int totals_window; int day_closed;
     int sleeping; uint64_t sleep_since; int started; ui_face face_view;
+    uint64_t lap_until, tag_until; int rest_sanctioned;
+    uint32_t correct_cite; /* punch seq a correction supersedes */
+    uint32_t hist_cite[UI_LIST_MAX]; unsigned hist_n;
     /* Last anchor placement (journal mark, replay-restored).
      * wall_epoch_min 0 = never anchored. Estimate is only valid
      * in anchor_boot: monotonic ticks do not cross boots, and
@@ -46,6 +57,10 @@ void app_restore_state(babb_app *a);
 void app_set_codes(babb_app *a, const char *const *codes, unsigned n);
 /* Handle committed gesture; occurrence tick is boundary (D-32). */
 void app_gesture(babb_app *a, const gesture *g);
+/* Time-driven transitions: lap transient expiry (-> tag wait
+ * while tray open), tag countdown expiry (tray closes, D-29).
+ * Returns 1 when mode changed and a redraw is owed. */
+int app_tick(babb_app *a, uint64_t now_tick);
 /* USB anchor: recorded as a BABB_ANCHOR journal mark carrying
  * wall_epoch_min (UTC minutes) + tz offset + minute-of-day, so
  * placement is evidence with provenance, not volatile state.

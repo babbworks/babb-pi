@@ -211,6 +211,14 @@ int babb_tray_facet(babb_core *c, const char *assoc, uint16_t provided_min) {
       return -1; }
 }
 void babb_tray_close(babb_core *c) { c->tray_seq = 0; }
+int babb_correct_assoc(babb_core *c, uint32_t cite_seq, const char *assoc,
+                       uint64_t occ, uint64_t commit) {
+    babb_mark m = mk(BABB_WORK, BABB_FACET, occ);
+    m.cite = cite_seq; m.stratum = BABB_REPORTED; /* labelled correction */
+    if (assoc) strncpy(m.assoc, assoc, sizeof m.assoc - 1);
+    if (babb_submit(c, LANE_ASSEMBLY, &m)) return -1;
+    babb_pump(c, commit); return 0;
+}
 int babb_disposition(babb_core *c, uint32_t inst, uint64_t eff, uint64_t commit) {
     babb_mark m = mk(BABB_WORK, BABB_DISPOSITION, eff);
     m.instance = inst; m.stratum = BABB_REPORTED; /* labelled (D-26) */

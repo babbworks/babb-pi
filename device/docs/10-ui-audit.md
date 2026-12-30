@@ -89,3 +89,33 @@ ui 972 checks (budget asserted across all 45 faces), tools pass.
 Not verified: PlatformIO compile, on-device appearance, font2
 proportional widths at label 10 + value 9 (arithmetic budget,
 needs owner eye), smooth-font dense rows (bitmap font1 fallback).
+
+## Fuller system pass — 2026-12-29 21:16 EST
+
+Punch depth: lap transient face (`APP_LAP`, 1.5 s, then tag wait;
+any gesture falls through, punch never gated); tag waiting wired
+(`APP_TAG_WAIT`, 30 s tray countdown via `app_tick`, both-single
+opens code pick after punch, expiry closes tray per D-29); held
+disposition offers (both-single while held: RESUME / END HELD
+reported disposition / KEEP HELD / MENU, none forced, D-26);
+rest span selection (OPEN/10/15/20/30/45/60, BREAK defaults 30,
+occurrence latched at R-hold edge, D-27).
+
+Review depth: menu TODAY opens history list (recent-first
+instances, segment durations, held never accrues); picking a row
+corrects its code through the code list as a reported facet
+citing the punch seq (`babb_correct_assoc`, D-18) — supersedes,
+never edits, latest facet wins even on closed spans. Totals menu
+paths BY CODE / BY TAG / COMBO wired; by-tag counts facet assoc
+only (NO TAG shown), by-code/combo use facet-resolved assoc.
+
+Coverage: **31 of 45 faces reachable** (was 26; +LAP,
++TAG_WAITING, +TOTALS_CODE, +TOTALS_TAG, +TOTALS_COMBO).
+Built-only (14): START_AUTO, MAKE_LOG, LOG_MADE, POWER_BACK,
+WAKE, ARCHIVED, UPDATED (launch boot-flow), NEARBY_LOOKING /
+ASK / WAITING / ASKED / GRANTED (no radio, view-only stubs),
+REOPEN_DAY, CLOCK_SET.
+
+Verification: ui 1016 checks, port 30; full suite below.
+Owed: PlatformIO compile/flash, owner eye on tag countdown and
+history row abbreviations (4-char class), digit-wheel new code.

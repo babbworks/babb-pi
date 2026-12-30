@@ -1,4 +1,5 @@
 #include "app.h"
+#include "view.h"
 #include <string.h>
 #include <stdio.h>
 static const char *default_codes[]={"01","02","07","12","G","BB","BK","G-07","BB-12"};
@@ -15,8 +16,53 @@ static void open_code_list(babb_app*a){
     for(i=0;i<n;i++)ptrs[i]=items[i];
     ui_list_init(&a->list,ptrs,n); a->mode=APP_CODE_LIST; }
 static void open_menu(babb_app*a){
-    static const char*mi[]={"TOTALS","PICK CODE","NEARBY","CLOSE DAY","HOW CODES READ"};
-    ui_list_init(&a->list,mi,5); a->mode=APP_MENU; }
+    static const char*mi[]={"TOTALS","TODAY","PICK CODE","NEARBY","CLOSE DAY","HOW CODES READ"};
+    ui_list_init(&a->list,mi,6);
+    a->list.icons[0]=IC_TOTALS;a->list.icons[1]=IC_LAP;a->list.icons[2]=IC_CODE;
+    a->list.icons[3]=IC_NEARBY;a->list.icons[4]=IC_DAY_CLOSE;a->list.icons[5]=IC_CODE;
+    a->mode=APP_MENU; }
+/* TODAY history: instances recent-first, segment-accurate
+ * durations (held never accrues), facet-resolved code. Picking
+ * a row corrects its code by superseding facet (D-18). */
+static void open_history(babb_app*a,uint64_t eval){
+    typedef struct{uint32_t inst,seq;uint64_t seg,accum;int cls,state;
+        char assoc[8];} hs;
+    static hs h[128]; static char items[UI_LIST_MAX][UI_ITEM_LEN];
+    static const char*ptrs[UI_LIST_MAX];
+    unsigned nh=0,n=0,j; size_t i;
+    memset(h,0,sizeof h);
+    for(i=0;i<a->core->n_marks;i++){const babb_mark*m=&a->core->marks[i];hs*t=0;
+        if(m->stratum==BABB_PROJECTED)continue;
+        for(j=0;j<nh;j++)if(h[j].inst==m->instance)t=&h[j];
+        if(m->phase==BABB_BEGIN&&!t&&nh<128){t=&h[nh++];t->inst=m->instance;
+            t->seq=m->seq;t->seg=m->tick_occ;t->cls=m->cls;
+            snprintf(t->assoc,8,"%s",m->assoc);}
+        else if(m->phase==BABB_LAP){
+            if(t&&t->state==0)t->accum+=m->tick_occ>t->seg?m->tick_occ-t->seg:0;
+            if(t)t->state=2;
+            if(nh<128){t=&h[nh++];t->inst=m->instance2;t->seq=m->seq;
+                t->seg=m->tick_occ;t->cls=m->cls;
+                snprintf(t->assoc,8,"%s",m->assoc);}}
+        else if(m->phase==BABB_FACET){
+            for(j=0;j<nh;j++)if(h[j].seq==m->cite)
+                snprintf(h[j].assoc,8,"%s",m->assoc);}
+        else if(t&&m->phase==BABB_SUSPEND&&t->state==0){
+            t->accum+=m->tick_occ>t->seg?m->tick_occ-t->seg:0;t->state=1;}
+        else if(t&&m->phase==BABB_RESUME&&t->state==1){
+            t->seg=m->tick_occ;t->state=0;}
+        else if(t&&(m->phase==BABB_END||m->phase==BABB_DISPOSITION)&&t->state!=2){
+            if(t->state==0)t->accum+=m->tick_occ>t->seg?m->tick_occ-t->seg:0;
+            t->state=2;}}
+    for(j=nh;j-- >0&&n<UI_LIST_MAX;){uint64_t d=h[j].accum;char dur[16];
+        if(h[j].state==0&&eval>h[j].seg)d+=eval-h[j].seg;
+        if(d>=3600000)snprintf(dur,16,"%uh%02u",(unsigned)(d/3600000),
+            (unsigned)((d/60000)%60));
+        else snprintf(dur,16,"%um",(unsigned)(d/60000));
+        snprintf(items[n],UI_ITEM_LEN,"%.4s %.5s %.6s",babb_class_name(h[j].cls),
+                 h[j].assoc[0]?h[j].assoc:"--",dur);
+        a->hist_cite[n]=h[j].seq; ptrs[n]=items[n]; n++;}
+    if(!n){snprintf(items[0],UI_ITEM_LEN,"-- none --");ptrs[0]=items[0];n=1;}
+    a->hist_n=n; ui_list_init(&a->list,ptrs,n); a->mode=APP_HISTORY; }
 void app_restore_state(babb_app *a){
     size_t i; uint32_t running_boot=0;
     a->running=0; a->suspended=0; a->running_cls=0;
@@ -56,40 +102,86 @@ void app_set_codes(babb_app *a,const char *const *codes,unsigned n){
     a->n_codes=n;
     for(i=0;i<n;i++) snprintf(a->codes[i],8,"%s",codes[i]); }
 static void begin_cls(babb_app *a,babb_class cls,const gesture *g){
-    if(a->running && a->running_cls==(int)cls)
-        a->running=babb_lap(a->core,a->running,cls,g->tick_occ,g->tick_commit);
-    else if(a->running)
-        a->running=babb_lap(a->core,a->running,cls,g->tick_occ,g->tick_commit);
+    int lap=a->running!=0;
+    if(lap) a->running=babb_lap(a->core,a->running,cls,g->tick_occ,g->tick_commit);
     else a->running=babb_punch_begin(a->core,cls,g->tick_occ,g->tick_commit);
     a->running_cls=cls;
+    /* Punch depth: lap shows its transient face, then the tray
+     * tag countdown; a fresh punch goes straight to tag wait.
+     * Neither gates the next punch (D-24/D-29). */
+    a->tag_until=g->tick_occ+APP_TAG_MS;
+    if(lap){a->lap_until=g->tick_commit+APP_LAP_MS;a->mode=APP_LAP;}
+    else a->mode=APP_TAG_WAIT;
 }
+int app_tick(babb_app *a,uint64_t now){
+    if(a->mode==APP_LAP&&now>=a->lap_until){
+        a->mode=a->core->tray_seq&&now<a->tag_until?APP_TAG_WAIT:APP_NORMAL;
+        return 1;}
+    if(a->mode==APP_TAG_WAIT&&now>=a->tag_until){
+        babb_tray_close(a->core); a->mode=APP_NORMAL; return 1;}
+    return 0; }
 void app_gesture(babb_app *a,const gesture *g){
     if(a->mode==APP_START){ if(g->kind==G_BOTH_HOLD){a->started=1;a->mode=APP_NORMAL;} return; }
     if(a->mode==APP_SLEEP||a->sleeping){ /* wake press consumed, not a punch */
         a->sleeping=0; a->mode=APP_NORMAL; return; }
-    if(a->mode==APP_MENU||a->mode==APP_CODE_LIST||a->mode==APP_TOTALS||a->mode==APP_NEARBY){
+    if(a->mode==APP_MENU||a->mode==APP_CODE_LIST||a->mode==APP_TOTALS||a->mode==APP_NEARBY
+       ||a->mode==APP_HELD_OFFER||a->mode==APP_REST_SPAN
+       ||a->mode==APP_HISTORY||a->mode==APP_CORRECT){
         ui_list_gesture(&a->list,g->kind);
         if(a->list.result==UI_LIST_LEFT){a->mode=APP_NORMAL;return;}
         if(a->list.result==UI_LIST_PICKED){
             const char*it=a->list.items[a->list.cursor];
-            if(a->mode==APP_CODE_LIST){
-                if(!strcmp(it,"-- none --")){a->selected_code[0]=0;a->mode=APP_NORMAL;}
-                else if(!strcmp(it,"new...")){a->list.result=UI_LIST_ACTIVE;/* digit-wheel fallback owed */}
+            if(a->mode==APP_CODE_LIST||a->mode==APP_CORRECT){
+                if(!strcmp(it,"new...")){a->list.result=UI_LIST_ACTIVE;/* digit-wheel fallback owed */}
+                else if(a->mode==APP_CORRECT){
+                    /* Correction supersedes, never edits (D-18). */
+                    babb_correct_assoc(a->core,a->correct_cite,
+                        !strcmp(it,"-- none --")?"":it,
+                        g->tick_occ,g->tick_commit);
+                    if(strcmp(it,"-- none --"))
+                        snprintf(a->selected_code,8,"%s",it);
+                    a->mode=APP_NORMAL;}
+                else if(!strcmp(it,"-- none --")){a->selected_code[0]=0;a->mode=APP_NORMAL;}
                 else{snprintf(a->selected_code,8,"%s",it);
                      babb_tray_facet(a->core,it,0); a->mode=APP_NORMAL;}
             } else if(a->mode==APP_MENU){
                 if(!strcmp(it,"PICK CODE"))open_code_list(a);
-                else if(!strcmp(it,"TOTALS")){static const char*tw[]={"TODAY","THIS WEEK","THIS MONTH","ALL TIME"};
-                    ui_list_init(&a->list,tw,4);a->mode=APP_TOTALS;}
+                else if(!strcmp(it,"TODAY"))open_history(a,g->tick_occ);
+                else if(!strcmp(it,"TOTALS")){static const char*tw[]=
+                    {"TODAY","BY CODE","BY TAG","COMBO","THIS WEEK","THIS MONTH","ALL TIME"};
+                    ui_list_init(&a->list,tw,7);
+                    {int i;for(i=0;i<7;i++)a->list.icons[i]=IC_TOTALS;}
+                    a->mode=APP_TOTALS;}
                 else if(!strcmp(it,"NEARBY")){static const char*nb[]={"BB-12 bench","G-07 yard"};
                     ui_list_init(&a->list,nb,2);a->mode=APP_NEARBY;}
                 else if(!strcmp(it,"CLOSE DAY"))a->mode=APP_DAY_CLOSE;
                 else{a->face_view=UI_FACE_CODES_READ;a->mode=APP_FACE;}
             } else if(a->mode==APP_TOTALS){
-                static const ui_face twf[]={UI_FACE_TOTALS_TODAY,
-                    UI_FACE_MASTER_WEEK,UI_FACE_MASTER_MONTH,UI_FACE_MASTER_ALL};
+                static const ui_face twf[]={UI_FACE_TOTALS_TODAY,UI_FACE_TOTALS_CODE,
+                    UI_FACE_TOTALS_TAG,UI_FACE_TOTALS_COMBO,UI_FACE_MASTER_WEEK,
+                    UI_FACE_MASTER_MONTH,UI_FACE_MASTER_ALL};
                 a->totals_window=(int)a->list.cursor;
-                a->face_view=twf[a->list.cursor&3]; a->mode=APP_FACE;
+                a->face_view=twf[a->list.cursor%7]; a->mode=APP_FACE;
+            } else if(a->mode==APP_HELD_OFFER){
+                if(!strcmp(it,"RESUME")&&a->suspended){
+                    babb_resume(a->core,a->suspended,g->tick_occ,g->tick_commit);
+                    a->running=a->suspended;a->suspended=0;a->mode=APP_NORMAL;}
+                else if(!strcmp(it,"END HELD")&&a->suspended){
+                    /* Reported disposition, labelled (D-26). */
+                    babb_disposition(a->core,a->suspended,g->tick_occ,g->tick_commit);
+                    a->suspended=0;a->mode=APP_NORMAL;}
+                else if(!strcmp(it,"MENU"))open_menu(a);
+                else a->mode=APP_NORMAL; /* KEEP HELD: none forced */
+            } else if(a->mode==APP_REST_SPAN){
+                static const uint16_t spans[]={0,10,15,20,30,45,60};
+                if(a->running) babb_punch_end(a->core,a->running,a->rest_occ,g->tick_commit);
+                a->running=babb_rest(a->core,a->rest_sanctioned,
+                    spans[a->list.cursor%7],a->rest_occ,g->tick_commit);
+                a->running_cls=BABB_REST; a->mode=APP_NORMAL;
+            } else if(a->mode==APP_HISTORY){
+                if(!strcmp(it,"-- none --"))a->mode=APP_NORMAL;
+                else{a->correct_cite=a->hist_cite[a->list.cursor];
+                     open_code_list(a); a->mode=APP_CORRECT;}
             } else{a->face_view=UI_FACE_NEARBY_ONE;a->mode=APP_FACE;}
         }
         return; }
@@ -103,14 +195,24 @@ void app_gesture(babb_app *a,const gesture *g){
         return; }
     if(a->mode==APP_LOCKED){ if(g->kind==G_BOTH_HOLD) a->mode=APP_NORMAL; return; }
     if(a->mode==APP_REST_SELECT){
-        /* L1 regular REST, R1 BREAK sanctioned (D-27); span via tray facet */
-        int sanctioned = (g->kind==G_R1);
+        /* L1 regular REST, R1 BREAK sanctioned (D-27), then the
+         * provided-span selection; occurrence stays latched at
+         * the R-hold edge through both choices. */
         if(g->kind==G_L1||g->kind==G_R1){
-            if(a->running) babb_punch_end(a->core,a->running,a->rest_occ,g->tick_commit);
-            a->running=babb_rest(a->core,sanctioned,0,a->rest_occ,g->tick_commit);
-            a->running_cls=BABB_REST; a->mode=APP_NORMAL;
+            static const char*sp[]={"OPEN","10 MIN","15 MIN","20 MIN",
+                                    "30 MIN","45 MIN","60 MIN"};
+            a->rest_sanctioned=(g->kind==G_R1);
+            ui_list_init(&a->list,sp,7);
+            a->list.cursor=a->rest_sanctioned?4:0; /* BREAK defaults 30 */
+            a->mode=APP_REST_SPAN;
         } else if(g->kind==G_BOTH1) a->mode=APP_NORMAL; /* cancel */
         return;
+    }
+    /* Lap transient and tag wait never gate a punch: both-single
+     * opens code pick, every other gesture falls through. */
+    if(a->mode==APP_LAP||a->mode==APP_TAG_WAIT){
+        if(g->kind==G_BOTH1){open_code_list(a);return;}
+        a->mode=APP_NORMAL;
     }
     switch(g->kind){
     case G_L1: begin_cls(a,BABB_WORK,g); break;
@@ -126,8 +228,12 @@ void app_gesture(babb_app *a,const gesture *g){
             a->suspended=a->running; a->running=0;
         } break;
     case G_RHOLD: a->mode=APP_REST_SELECT; a->rest_occ=g->tick_occ; break;
-    case G_BOTH1: /* menu; code list direct while tray open */
-        if(a->core->tray_seq) open_code_list(a); else open_menu(a);
+    case G_BOTH1: /* menu; code list while tray open; held offers */
+        if(a->core->tray_seq) open_code_list(a);
+        else if(a->suspended&&!a->running){
+            static const char*ho[]={"RESUME","END HELD","KEEP HELD","MENU"};
+            ui_list_init(&a->list,ho,4); a->mode=APP_HELD_OFFER;}
+        else open_menu(a);
         break;
     case G_BOTH_HOLD: a->mode=APP_DAY_CLOSE; break;
     default: break;
@@ -204,7 +310,12 @@ ui_face app_current_face(const babb_app*a,int journal_ok,int log_full){
     case APP_NEARBY:return UI_FACE_NEARBY_LIST;
     case APP_DAY_CLOSE:return UI_FACE_CLOSE_DAY;
     case APP_LOCKED:return UI_FACE_DAY_CLOSED;
-    case APP_REST_SELECT:return UI_FACE_REST_OR_BREAK;
+    case APP_REST_SELECT:case APP_REST_SPAN:return UI_FACE_REST_OR_BREAK;
+    case APP_LAP:return UI_FACE_LAP;
+    case APP_TAG_WAIT:return UI_FACE_TAG_WAITING;
+    case APP_HELD_OFFER:return UI_FACE_HELD;
+    case APP_HISTORY:return UI_FACE_HOME_TODAY;
+    case APP_CORRECT:return UI_FACE_PICK_CODE;
     case APP_FACE:return a->face_view;
     default:break;}
     if(a->running&&a->running_cls==BABB_REST)
@@ -223,6 +334,15 @@ void app_ui_context(const babb_app*a,uint64_t now,int journal_ok,int log_full,
     ctx->punch_no=(unsigned)a->core->n_marks;
     ctx->day_closed=a->day_closed;ctx->sleeping=a->sleeping;
     ctx->totals_window=a->totals_window;
+    if(a->mode==APP_TAG_WAIT||a->mode==APP_LAP)
+        ctx->tag_wait_left_ms=a->tag_until>now?a->tag_until-now:0;
+    if(a->running&&a->running_cls==BABB_REST){size_t i;
+        for(i=a->core->n_marks;i-- >0;){const babb_mark*m=&a->core->marks[i];
+            if((m->phase==BABB_BEGIN&&m->instance==a->running)
+               ||(m->phase==BABB_LAP&&m->instance2==a->running)){
+                ctx->rest_elapsed_ms=now>m->tick_occ?now-m->tick_occ:0;
+                ctx->rest_set_min=m->provided_min;
+                ctx->rest_sanctioned=m->sanctioned;break;}}}
     if(app_wall_estimate(a,now,date_buf,24,time_buf,16,&minute)){
         ctx->anchored=1;ctx->date_str=date_buf;ctx->time_str=time_buf;}
 }
