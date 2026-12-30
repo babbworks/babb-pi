@@ -520,8 +520,15 @@ Words: "are we sure the log stories based on wall clock".
 Status: **owner decision** (approved as written, 2026-12-30: "approve those
 decisions").
 
+### D-55 · 2026-12-30 — With a rest length set, the top line shows the return time
+Refines D-53. The ring already shows how far the rest has run, so the line says
+when to be back (`TO 07:52`) in place of the time elapsed. A break with no length
+still shows the time elapsed.
+Words: "yes show the return time".
+Status: **owner decision.**
+
 **Not decided yet:** whether the first press on a dark screen only wakes it (the
-screen is held on for testing); what happens as the log nears its 512-entry limit;
+screen is held on for testing); how old entries are archived as the journal fills;
 where real weather would come from (the sky looks are simulated).
 
 ---

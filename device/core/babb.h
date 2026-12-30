@@ -27,7 +27,9 @@ typedef enum { BABB_BEGIN=0, BABB_END, BABB_SUSPEND, BABB_RESUME,
 typedef enum { LANE_BOUNDARY=0, LANE_DISPOSITION, LANE_ANCHOR,
                LANE_ASSEMBLY, LANE_MODEL, LANE_SYNC, LANE_COUNT } babb_lane;
 
+#ifndef BABB_MAX_MARKS /* a build with more memory may raise it */
 #define BABB_MAX_MARKS 512
+#endif
 #define BABB_QUEUE_PER_LANE 16
 
 typedef struct {

@@ -31,7 +31,9 @@ extern "C" {
 static TFT_eSPI tft;
 static TFT_eSprite fb(&tft);
 static babb_journal_flash journal;
-static logbook lg;
+static logbook *book; /* about 1 MB, so it lives in PSRAM */
+#define lg (*book)
+static uint32_t boot_fold_ms;
 static plain_buttons btn;
 static name_entry nm;
 static enum { M_INTRO, M_NAME, M_TERMS, M_SIGN, M_LOG } mode;
@@ -263,7 +265,10 @@ static void paused_head() {
     int sec = gone < 0 ? 0 : (int)(gone / 1000);
     if (sec < 6000) snprintf(v, sizeof v, "%02d:%02d", sec / 60, sec % 60);
     else snprintf(v, sizeof v, "%dM", sec / 60);
+    /* with a length, the ring shows how far along; the line says when to be back */
+    int back = span ? lb_clock(&lg, lg.p.pause_ms + span * 60000ll) : -1;
     if (over) snprintf(t, sizeof t, "%s OVER", word);
+    else if (back >= 0) snprintf(t, sizeof t, "TO %02d:%02d", back / 60, back % 60);
     else if (ringed) snprintf(t, sizeof t, "%s", v);
     else snprintf(t, sizeof t, sec < 6000 ? "%s %s" : "%s %s", word, v);
     if (span) {
@@ -272,7 +277,8 @@ static void paused_head() {
     } else if (on_break()) rest_ring(1, GREEN_); /* a break shows at a glance */
     else rest_ring(1, DIM_);                     /* waiting, no length said */
     if (failed_at || sheet.open) return;
-    head(t);
+    if (!over && back >= 0) text(23, 4, t); /* clear of the kind icon */
+    else head(t);
     if (ringed && !over && !asking) kind_badge(lg.p.kind, 1);
 }
 
@@ -525,7 +531,7 @@ static void face(int started, int start_told, int ended, int end_told) {
     int ticking = known && !ended;
     int sky_look = look == L_SKY24 || look == L_SKY12;
     int by_digits = look == L_DIGITS || sky_look; /* the kind is in the numbers */
-    uint16_t left = look == L_EDGE || look == L_EDGES ? ink : TFT_WHITE;
+    uint16_t left = look == L_EDGE || look == L_EDGES || look == L_SOLID ? ink : TFT_WHITE;
     uint16_t right = look == L_EDGES ? ink : TFT_WHITE;
     uint16_t fill = look == L_SOLID ? ink : TFT_WHITE;
     face_dot(0, started, start_told, left, fill,
@@ -828,6 +834,13 @@ static void draw_fix() {
     tab("SAVE", 0); tab("NO", 1);
 }
 
+/* Entries still to come: the table or the flash, whichever is nearer full. */
+static unsigned room() {
+    unsigned table = (unsigned)(BABB_MAX_MARKS - lg.core.n_marks), flash = bjf_capacity_marks(&journal);
+    return table < flash ? table : flash;
+}
+#define LOW_ROOM 1400u /* about a tenth of the journal */
+
 static void draw_about() {
     if (mn.page == 0) {
         title("LOG OF");
@@ -839,7 +852,7 @@ static void draw_about() {
         snprintf(s, sizeof s, "%d", (int)lg.core.n_marks);
         centred(28, s);
         centred(56, "ROOM");
-        snprintf(s, sizeof s, "%d", (int)(BABB_MAX_MARKS - lg.core.n_marks));
+        snprintf(s, sizeof s, "%u", room());
         centred(80, s);
     } else draw_words(mn.page - 1, lb_owner(&lg));
     tab("BACK", 0); tab("NEXT", 1);
@@ -872,7 +885,39 @@ static void draw() {
 
 /* ---- writing ---- */
 
+/* Build a log of n entries in memory only and time reading it. Nothing is
+ * written; the real log is not touched. */
+static void bench(unsigned n) {
+    logbook *b = (logbook *)ps_calloc(1, sizeof(logbook));
+    if (!b) { Serial.println("BENCH no memory"); return; }
+    babb_storage none = {};
+    lb_init(b, 100000, none);
+    uint32_t seq = 1, inst = 1;
+    for (uint32_t boot = 1; b->core.n_marks + 9 <= n && b->core.n_marks + 9 <= BABB_MAX_MARKS; boot++) {
+        for (int i = 0; i < 9; i++) { /* a power-up: one anchor, four stretches */
+            babb_mark m = {};
+            m.seq = seq++; m.boot_id = boot;
+            m.phase = !i ? BABB_ANCHOR : i % 2 ? BABB_BEGIN : BABB_END;
+            m.stratum = BABB_ENACTED;
+            m.tick_occ = i * 600000ull;
+            if (!i) m.wall_epoch_min = 29000000 + boot * 90;
+            else m.instance = inst + (i - 1) / 2;
+            babb_replay_mark(&b->core, &m);
+        }
+        inst += 4;
+    }
+    uint32_t t0 = millis();
+    lb_fold(b);
+    uint32_t fold = millis() - t0;
+    t0 = millis();
+    int rows = lb_records(b, recs, LB_MAX_RECORDS, uptime_ms());
+    Serial.printf("BENCH entries=%u fold_ms=%lu list_ms=%lu rows=%d\n", (unsigned)b->core.n_marks,
+                  (unsigned long)fold, (unsigned long)(millis() - t0), rows);
+    free(b);
+}
+
 static void report(size_t from) {
+    if (lg.core.n_marks > from && room() < LOW_ROOM) note("LOG LOW");
     for (size_t i = from; i < lg.core.n_marks; i++) {
         const babb_mark *m = &lg.core.marks[i];
         Serial.printf("MARK seq=%lu boot=%lu phase=%u stratum=%u cls=%u tick=%llu min=%u wall=%lu inst=%lu cite=%lu '%s'\n",
@@ -1086,6 +1131,13 @@ static void serial_command(int c) {
         draw();
     }
     else if (c == 'l') look = (int)Serial.parseInt() % L_COUNT; /* face look */
+    else if (c == 'W') bench((unsigned)Serial.parseInt()); /* W<n>: time n entries */
+    else if (c == 'M') /* memory and the size of the real log */
+        Serial.printf("LOG entries=%u room=%u table=%u bytes=%u psram=%u free_psram=%u heap=%u boot_fold_ms=%lu\n",
+                      (unsigned)lg.core.n_marks, room(), (unsigned)BABB_MAX_MARKS,
+                      (unsigned)sizeof(logbook), (unsigned)ESP.getPsramSize(),
+                      (unsigned)ESP.getFreePsram(), (unsigned)ESP.getFreeHeap(),
+                      (unsigned long)boot_fold_ms);
     else if (c == 'e') /* what the bench needs to know */
         Serial.printf("FACE look=%d pulse=%d frames=%lu up_ms=%lu\n", look, pulse,
                       (unsigned long)frames, (unsigned long)millis());
@@ -1172,12 +1224,19 @@ void setup() {
     tft.init();
     tft.setRotation(2);
     tft.fillScreen(TFT_BLACK);
+    fb.setAttribute(PSRAM_ENABLE, false); /* the picture stays in fast memory */
     fb.createSprite(128, 128);
+    book = (logbook *)ps_calloc(1, sizeof(logbook));
+    if (!book) {
+        fb.fillSprite(TFT_BLACK); centred(50, "NO MEMORY"); show();
+        while (true) delay(1000);
+    }
     plain_buttons_init(&btn);
     backlight(1);
 
     int ok = storage_flash_open(&journal) == 0;
     uint32_t boot = 0;
+    uint32_t began = millis();
     if (ok) bjf_replay(&journal, max_boot, &boot);
     lb_init(&lg, boot + 1, bjf_storage(&journal));
     if (ok) {
@@ -1185,6 +1244,7 @@ void setup() {
         if (lg.core.next_seq <= journal.max_seq) lg.core.next_seq = journal.max_seq + 1;
     }
     lb_fold(&lg);
+    boot_fold_ms = millis() - began;
 
     if (!ok) {
         fb.fillSprite(TFT_BLACK); centred(50, "NO LOG"); show();

@@ -53,6 +53,12 @@ start). The right band fills over each minute; when paused the rest ring takes i
 place. `FACE` in the menu holds two lists, `LOOK` and `PULSE`; the choice is kept across
 restarts (a device setting, not a log entry). See
 `../../docs/proposals/face-options.md`.
+The log table is in PSRAM and holds more than the journal partition can (about
+14,000 entries); `LOG LOW` appears when about a tenth is left. The record list
+shows the newest 256, totals count all. Serial: `M` memory and room, `W<n>` time
+reading a made-up log of n entries (writes nothing). `test/test_scale.c` needs
+`-std=c11 -DBABB_MAX_MARKS=14500`.
+
 For testing the screen does not sleep or lock (`SCREEN_STAYS_ON`).
 
 Choices made for the trial, not decided: screen off after 15 s; a press on a dark

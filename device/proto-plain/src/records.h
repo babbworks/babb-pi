@@ -28,4 +28,6 @@ typedef struct {
 
 /* Time since local midnight. Returns 0 if the clock is not known. */
 int lb_today(const logbook *l, lb_totals *t, int64_t now);
+/* The same totals over any window. */
+void lb_span(const logbook *l, lb_totals *t, int64_t from, int64_t to, int64_t now);
 #endif

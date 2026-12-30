@@ -31,8 +31,9 @@ The minute band steps once a second whatever the pulse, so NONE still moves.
 
 ## While paused
 
-With a rest length or a break, the right ring is coloured (amber, green), the top
-line is just the time and the kind icon stays. Without either, the ring is grey and
+With a rest length or a break, the right ring is coloured (amber, green) and the
+kind icon stays. With a length the line is the return time (`TO 07:52`); a break
+with no length shows the time elapsed. Without either, the ring is grey and
 the line reads `REST mm:ss`. Relying on colour alone is weak in sunlight and for
 colour-blind users; test this.
 

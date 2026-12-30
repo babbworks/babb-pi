@@ -27,11 +27,43 @@ void lb_init(logbook *l, uint32_t boot_id, babb_storage storage) {
     babb_init(&l->core, boot_id, storage);
 }
 
+_Static_assert(BABB_MAX_MARKS <= 65536, "positions are 16 bit");
+
+/* Entries are appended with rising seq, so one is found by halving. */
+static long at_seq(const logbook *l, uint32_t seq) {
+    size_t lo = 0, hi = l->core.n_marks;
+    while (lo < hi) {
+        size_t mid = (lo + hi) / 2;
+        if (l->core.marks[mid].seq < seq) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo < l->core.n_marks && l->core.marks[lo].seq == seq ? (long)lo : -1;
+}
+
+static void index_new(const logbook *cl) {
+    logbook *l = (logbook *)cl; /* a cache; the log itself is not changed */
+    for (; l->indexed < l->core.n_marks; l->indexed++) {
+        const babb_mark *m = &l->core.marks[l->indexed];
+        if (m->phase == BABB_ANCHOR) l->anchor_at[l->n_anchor++] = (uint16_t)l->indexed;
+        else if (m->phase == BABB_FACET && m->cite) {
+            const babb_mark *said = lb_report_of(l, m);
+            if (said && said->assoc[0]) l->fix_at[l->n_fix++] = (uint16_t)l->indexed;
+        }
+    }
+}
+
+/* Power-ups are numbered upward, so their anchors are in order too. */
 static const babb_mark *anchor_of(const logbook *l, uint32_t boot) {
-    for (size_t i = l->core.n_marks; i-- > 0;)
-        if (l->core.marks[i].phase == BABB_ANCHOR && l->core.marks[i].boot_id == boot)
-            return &l->core.marks[i];
-    return NULL;
+    index_new(l);
+    size_t lo = 0, hi = l->n_anchor;
+    while (lo < hi) { /* first anchor of a later power-up */
+        size_t mid = (lo + hi) / 2;
+        if (l->core.marks[l->anchor_at[mid]].boot_id <= boot) lo = mid + 1;
+        else hi = mid;
+    }
+    if (!lo) return NULL;
+    const babb_mark *a = &l->core.marks[l->anchor_at[lo - 1]];
+    return a->boot_id == boot ? a : NULL;
 }
 
 /* Wall time an anchor declares for its own click, in ms. */
@@ -54,16 +86,15 @@ static int statement(const babb_mark *m) {
 
 const babb_mark *lb_report_of(const logbook *l, const babb_mark *m) {
     if (m->stratum != BABB_ENACTED || !m->cite) return NULL;
-    for (size_t i = 0; i < l->core.n_marks; i++)
-        if (l->core.marks[i].seq == m->cite)
-            return statement(&l->core.marks[i]) ? &l->core.marks[i] : NULL;
-    return NULL;
+    long i = at_seq(l, m->cite);
+    return i >= 0 && statement(&l->core.marks[i]) ? &l->core.marks[i] : NULL;
 }
 
 const babb_mark *lb_fix_of(const logbook *l, uint32_t key, char field) {
-    for (size_t i = l->core.n_marks; i-- > 0;) {
-        const babb_mark *m = &l->core.marks[i];
-        if (m->phase != BABB_FACET || m->instance != key) continue;
+    index_new(l);
+    for (size_t i = l->n_fix; i-- > 0;) {
+        const babb_mark *m = &l->core.marks[l->fix_at[i]];
+        if (m->instance != key) continue;
         const babb_mark *said = lb_report_of(l, m);
         if (said && said->assoc[0] == field) return m;
     }
@@ -98,9 +129,9 @@ int lb_read(const logbook *l, const babb_mark *m, int64_t *t, int *told) {
         return 1;
     }
     if (at_pause)
-        for (size_t i = l->core.n_marks; i-- > 0;) {
+        for (long i = at_seq(l, m->seq); i-- > 0;) {
             const babb_mark *p = &l->core.marks[i];
-            if (p->instance == m->instance && p->phase == BABB_SUSPEND && p->seq < m->seq) {
+            if (p->instance == m->instance && p->phase == BABB_SUSPEND) {
                 int was_told;
                 *told = 1;
                 return lb_read(l, p, t, &was_told);

@@ -41,6 +41,10 @@ typedef struct {
     plain p;          /* folded from core.marks, plus screen-only state */
     uint32_t instance;/* the open stretch */
     uint32_t begin_seq;
+    /* Where the rarely needed entries are, so a long log is not reread for each
+     * one. Entries are only ever added, so this is extended, never rebuilt. */
+    uint32_t indexed, n_fix, n_anchor;
+    uint16_t fix_at[BABB_MAX_MARKS], anchor_at[BABB_MAX_MARKS];
 } logbook;
 
 void lb_init(logbook *l, uint32_t boot_id, babb_storage storage);
