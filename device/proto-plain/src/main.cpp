@@ -108,7 +108,7 @@ static const uint8_t FONT[][7] = {
     {30,1,1,14,1,1,30},     {2,6,10,18,31,2,2},     {31,16,30,1,1,17,14},
     {6,8,16,30,17,17,14},   {31,1,2,4,8,8,8},       {14,17,17,14,17,17,14},
     {14,17,17,15,1,2,12},   {0,4,4,0,4,4,0},        {0,0,0,14,0,0,0},
-    {0,4,4,31,4,4,0},        {14,17,1,2,4,0,4}};
+    {0,4,4,31,4,4,0},        {14,17,1,2,4,0,4},      {1,1,2,4,8,16,16}};
 
 static void bits(int x, int y, const uint8_t *rows, int cols, uint16_t c) {
     for (int row = 0; row < 7; row++)
@@ -117,7 +117,8 @@ static void bits(int x, int y, const uint8_t *rows, int cols, uint16_t c) {
 }
 static void letter(int x, int y, char ch, uint16_t c) {
     int at = ch >= 'A' && ch <= 'Z' ? ch - 'A' : ch >= '0' && ch <= '9' ? 26 + ch - '0'
-             : ch == ':' ? 36 : ch == '-' ? 37 : ch == '+' ? 38 : ch == '?' ? 39 : -1;
+             : ch == ':' ? 36 : ch == '-' ? 37 : ch == '+' ? 38 : ch == '?' ? 39
+             : ch == '/' ? 40 : -1;
     if (at >= 0) bits(x, y, FONT[at], 5, c);
 }
 static void text(int x, int y, const char *t) {
@@ -485,6 +486,40 @@ static int wall(int *h, int *m, int *s, float *frac) {
     return 1;
 }
 
+/* The top line while out: the day, then month/year hard against the right. */
+static void date_head() {
+    static const char *const DAY[] = {"SUN", "MON", "TUES", "WED", "THUR", "FRI", "SAT"};
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    if (tv.tv_sec < 1700000000) return; /* no clock: say nothing */
+    time_t t = tv.tv_sec + (zone_set == ZONE_SET ? zone_min : last_tz()) * 60L;
+    struct tm d;
+    gmtime_r(&t, &d);
+    char when[8];
+    snprintf(when, sizeof when, "%02d/%02d", d.tm_mon + 1, d.tm_year % 100);
+    int x = 128 - ((int)strlen(when) * 12 - 2);
+    int left = x - 8 - ((int)strlen(DAY[d.tm_wday]) * 12 - 2);
+    fb.fillRect(left, 2, 128 - left, 18, TFT_BLACK);
+    text(left, 4, DAY[d.tm_wday]);
+    text(x, 4, when);
+}
+
+/* HYPOTHETICAL: a made-up shift at 14:00 every day, to judge the layout. The
+ * device holds no schedule. Under the left circle when it is, under the right how
+ * long until then. */
+static const int SHIFT_AT = 14 * 60;
+static void next_shift() {
+    int h, m, s;
+    float frac;
+    if (!wall(&h, &m, &s, &frac)) return;
+    int left = (SHIFT_AT - (h * 60 + m) + 1440) % 1440;
+    char at[8], to[8];
+    snprintf(at, sizeof at, "%02d:%02d", SHIFT_AT / 60, SHIFT_AT % 60);
+    snprintf(to, sizeof to, "%dH%02d", left / 60, left % 60);
+    for (int i = 0; at[i]; i++) letter(1 + i * 12, 90, at[i], DIM_);
+    for (int i = 0, x = 127 - ((int)strlen(to) * 12 - 2); to[i]; i++) letter(x + i * 12, 90, to[i], DIM_);
+}
+
 static uint16_t shade(uint16_t c, float level) {
     int r = (int)((c >> 11) * level), g = (int)(((c >> 5) & 63) * level), b = (int)((c & 31) * level);
     return (uint16_t)(r << 11 | g << 5 | b);
@@ -699,9 +734,11 @@ static void draw_log() {
             fb.fillRect(20, 2, (int)strlen(KIND_TAB[p.kind]) * 12 + 2, 18, TFT_BLACK);
             text(22, 4, KIND_TAB[p.kind]);
         }
+        if (p.state == ST_OUT && !stamp_count) date_head();
     }
     if (started) stamp_at(1, 90, start_ms, DIM_);
     if (ended) stamp_at(69, 90, end_ms, DIM_);
+    if (p.state == ST_OUT && !started && !ended && !asking && !sheet.open) next_shift();
     if (failed_at) head(note_word);
     if (p.state == ST_PAUSED && !ended) {
         stamp_at(69, 90, p.pause_ms, DIM_);

@@ -77,6 +77,11 @@ its lists and `r<n>` the menu ring, writing nothing.
 Serial `Y<half seconds of the day>` poses the working sky face at a chosen time,
 for captures; it writes nothing and does not set the clock.
 
+**Hypothetical:** while out, the line under the circles shows a made-up 14:00
+shift and the time until it. There is no schedule behind it.
+
+While out, the top line shows the day and month/year at the right (`WED 12/26`).
+
 For testing the screen does not sleep or lock (`SCREEN_STAYS_ON`).
 
 Choices made for the trial, not decided: screen off after 15 s; a press on a dark
