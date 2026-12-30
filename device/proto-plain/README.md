@@ -4,6 +4,14 @@ The plain two-dot screens over the real log. Every write goes through the core
 sequencer (`../core/babb.c`, D-32) to the flash journal; screen state is a fold of
 the marks.
 
+A told time is written as two entries: a reported statement, then an enacted one
+that cites it. Every stretch has its own key. The list is headed by two dots:
+finished, or open.
+
+Menu: hold both on the dots. NEXT turns TODAY, LIST, LOG, LOCK, BACK; A takes it.
+In the list, the filter at the top is the first row: open it to step all, done, open.
+Holding one button steps back; holding both goes to the dots. The menu only reads.
+
 First start: `START`, pick a name (B next, hold B next row, A pick, hold A delete,
 both or the tick when done), then hold both to sign. Each shape appears once its
 mark is written. No PIN yet.

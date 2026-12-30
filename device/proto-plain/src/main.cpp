@@ -8,6 +8,8 @@
 extern "C" {
 #include "logbook.h"
 #include "name.h"
+#include "menu.h"
+#include "records.h"
 }
 
 #define DARK_MS 15000u
@@ -26,6 +28,8 @@ static plain_buttons btn;
 static name_entry nm;
 static enum { M_INTRO, M_NAME, M_TERMS, M_SIGN, M_LOG } mode;
 static int page; /* which of in, is, may, to is being read */
+static menu mn;
+static lb_record recs[LB_MAX_RECORDS];
 static uint32_t last_input, done_at, failed_at;
 /* The zone travels with the device clock: both survive a reset, not power loss. */
 #define ZONE_SET 0x7a6f6e65u
@@ -160,21 +164,21 @@ static void play(int n, uint32_t ms) {
 
 /* ---- screens ---- */
 
-static void stamp(int x, int64_t ms) {
+static void stamp_at(int x, int y, int64_t ms) {
     int m = lb_clock(&lg, ms);
     char t[6] = "--:--";
     if (m >= 0) snprintf(t, sizeof t, "%02d:%02d", m / 60 % 24, m % 60);
-    text(x, 90, t);
+    text(x, y, t);
 }
+static void stamp(int x, int64_t ms) { stamp_at(x, 90, ms); }
 
 static void end_dot(int x, int filled, int told) {
     circle(x + 32, DOT_Y + 32, 64, filled && !told ? 0 : 7);
     if (filled && told) disc(x + 19, DOT_Y + 19, 26, TFT_WHITE);
 }
 
-static void wedge(int cx, int cy, plain_kind k) {
+static void wedge(int cx, int cy, plain_kind k, int u) {
     static const int W[4] = {1, 3, 5, 7}, H[4] = {1, 2, 2, 2};
-    const int u = 5;
     int y = cy - 7 * u / 2;
     for (int i = 0; i < 4; i++) {
         int r = k == K_LEARN ? 3 - i : i;
@@ -199,7 +203,7 @@ static void draw_log() {
     }
     end_dot(0, started, start_told);
     end_dot(64, ended, end_told);
-    if (p.kind != K_WORK && !(started && start_told)) wedge(32, DOT_Y + 32, p.kind);
+    if (p.kind != K_WORK && !(started && start_told)) wedge(32, DOT_Y + 32, p.kind, 5);
     if (started) stamp(1, start_ms);
     if (ended) stamp(69, end_ms);
     if (failed_at) centred(4, "NOT SAVED");
@@ -242,22 +246,155 @@ static void draw_name() {
 
 static const char *const GROUP[] = {"", "IN", "IS", "MAY", "TO"};
 
+static void draw_words(int pg, const char *owner);
+
 /* What is about to be signed, a relation to a page. Nothing is filled in
  * that is not shown here. */
-static void draw_terms() {
+static void draw_words(int pg, const char *owner) {
     static const char *const LINES[5][5] = {
         {0},
         {"", "OWN", "RECORD", "DEVICE", "TQT"},
         {"WORK", "TEACH", "LEARN", "IN HOURS", ""},
         {"ME", "ALL ACTS", "NO END", "DATE", ""},
         {"OWN TIME", "SERVES", "SLOW HOLD", "REVIEW", "YEARLY"}};
-    centred(3, GROUP[page]);
+    centred(3, GROUP[pg]);
     fb.drawFastHLine(0, 20, 128, TAB_);
-    for (int i = 0; i < 5; i++) {
-        const char *t = page == G_IN && i == 0 ? nm.text : LINES[page][i];
-        centred(24 + i * 16, t);
-    }
+    for (int i = 0; i < 5; i++)
+        centred(24 + i * 16, pg == G_IN && i == 0 ? owner : LINES[pg][i]);
+}
+
+static void draw_terms() {
+    draw_words(page, nm.text);
     tab("OK", 0); tab("BACK", 1);
+}
+
+/* ---- the menu: reads the log, writes nothing ---- */
+
+static void small_pair(int x, int y, int size, int left, int left_told, int right, int right_told) {
+    for (int i = 0; i < 2; i++) {
+        int cx = x + i * size + size / 2, cy = y + size / 2;
+        int filled = i ? right : left, told = i ? right_told : left_told;
+        circle(cx, cy, size, filled && !told ? 0 : size / 6 + 1);
+        if (filled && told) disc(cx - size / 6, cy - size / 6, size / 3, TFT_WHITE);
+    }
+}
+
+static void duration(char *t, size_t cap, int64_t ms) {
+    if (ms < 0) snprintf(t, cap, "-:--");
+    else snprintf(t, cap, "%d:%02d", (int)(ms / 3600000), (int)(ms / 60000 % 60));
+}
+
+/* The newest-first index of records passing the filter; returns how many. */
+static int filtered(int *which) {
+    int n = lb_records(&lg, recs, LB_MAX_RECORDS, uptime_ms()), rows = 0;
+    for (int i = n - 1; i >= 0; i--)
+        if ((mn.filter == F_OPEN) == (recs[i].open != 0)) which[rows++] = i;
+    return rows;
+}
+
+static void draw_ring() {
+    static const uint8_t ICON[I_COUNT][7] = {
+        {3, 3, 27, 27, 123, 123, 123},       /* today: bars */
+        {108, 108, 0, 108, 108, 0, 108},     /* list: pairs */
+        {127, 65, 65, 73, 65, 65, 127},      /* log: the genesis square */
+        {28, 34, 34, 127, 119, 119, 127},    /* lock */
+        {8, 24, 63, 127, 63, 24, 8}};        /* back */
+    static const char *const WORD[I_COUNT] = {"TODAY", "LIST", "LOG", "LOCK", "BACK"};
+    for (int row = 0; row < 7; row++)
+        for (int col = 0; col < 7; col++)
+            if (ICON[mn.item][row] & (64 >> col)) fb.fillRect(22 + col * 12, 9 + row * 12, 12, 12, TFT_WHITE);
+    tab(WORD[mn.item], 0); tab("NEXT", 1);
+}
+
+static void draw_today() {
+    lb_totals t;
+    char s[12] = "-:--";
+    int known = lb_today(&lg, &t, uptime_ms());
+    int64_t all = t.ms[K_WORK] + t.ms[K_TEACH] + t.ms[K_LEARN];
+    centred(3, t.unplaced ? "AT LEAST" : "TODAY"); /* some time cannot be placed */
+    if (known) duration(s, sizeof s, all);
+    int w = (int)strlen(s) * 24 - 4, x = 64 - w / 2; /* twice the size */
+    for (int i = 0; s[i]; i++)
+        for (int row = 0; row < 7; row++)
+            for (int col = 0; col < 5; col++) {
+                const uint8_t *g = FONT[s[i] == ':' ? 36 : s[i] == '-' ? 37 : 26 + s[i] - '0'];
+                if (g[row] & (16 >> col)) fb.fillRect(x + i * 24 + col * 4, 24 + row * 4, 4, 4, TFT_WHITE);
+            }
+    int y = 58;
+    for (int k = K_TEACH; k <= K_LEARN; k++)
+        if (t.ms[k]) {
+            duration(s, sizeof s, t.ms[k]);
+            wedge(20, y + 7, (plain_kind)k, 2);
+            text(40, y, s);
+            y += 16;
+        }
+    if (t.told_ms) {
+        duration(s, sizeof s, t.told_ms);
+        small_pair(8, 90, 12, 1, 1, 1, 1);
+        text(40, 89, s);
+    }
+    tab("BACK", 0); tab("LIST", 1);
+}
+
+static void draw_list() {
+    static int which[LB_MAX_RECORDS];
+    int rows = filtered(which);
+    if (mn.cursor == 0) fb.fillRect(30, 0, 68, 21, TAB_);
+    small_pair(46, 1, 18, 1, 0, mn.filter == F_DONE, 0);
+    fb.drawFastHLine(0, 22, 128, TAB_);
+    int first = mn.cursor > LIST_ROWS ? mn.cursor - LIST_ROWS : 0;
+    for (int n = 0; n < LIST_ROWS && first + n < rows; n++) {
+        const lb_record &r = recs[which[first + n]];
+        int y = 27 + n * 26;
+        if (mn.cursor == first + n + 1) fb.fillRect(0, y - 3, 128, 24, TAB_);
+        small_pair(2, y, 18, 1, r.start_told, !r.open, r.end_told);
+        if (r.paused) { fb.fillRect(25, y + 4, 2, 10, TFT_WHITE); fb.fillRect(29, y + 4, 2, 10, TFT_WHITE); }
+        stamp_at(46, y + 2, r.start_ms);
+        if (r.kind != K_WORK) wedge(117, y + 9, (plain_kind)r.kind, 2);
+    }
+    if (!rows) centred(54, "NONE");
+    tab(mn.cursor ? "OPEN" : "SHOW", 0); tab("DOWN", 1);
+}
+
+static void draw_record() {
+    static int which[LB_MAX_RECORDS];
+    int rows = filtered(which);
+    if (mn.cursor < 1 || mn.cursor > rows) return;
+    const lb_record &r = recs[which[mn.cursor - 1]];
+    char s[12];
+    duration(s, sizeof s, r.worked_ms);
+    centred(4, s);
+    end_dot(0, 1, r.start_told);
+    end_dot(64, !r.open, r.end_told);
+    if (r.kind != K_WORK && !r.start_told) wedge(32, DOT_Y + 32, (plain_kind)r.kind, 5);
+    stamp(1, r.start_ms);
+    if (!r.open) stamp(69, r.end_ms);
+    tab("BACK", 0); tab("NEXT", 1);
+}
+
+static void draw_about() {
+    if (mn.page == 0) {
+        centred(3, "LOG OF");
+        circle(64, 56, 60, 6);
+        centred(49, lb_owner(&lg));
+    } else if (mn.page == 1) {
+        char s[12];
+        centred(3, "ENTRIES");
+        snprintf(s, sizeof s, "%d", (int)lg.core.n_marks);
+        centred(28, s);
+        centred(56, "ROOM");
+        snprintf(s, sizeof s, "%d", (int)(BABB_MAX_MARKS - lg.core.n_marks));
+        centred(80, s);
+    } else draw_words(mn.page - 1, lb_owner(&lg));
+    tab("BACK", 0); tab("NEXT", 1);
+}
+
+static void draw_menu() {
+    if (mn.v == V_RING) draw_ring();
+    else if (mn.v == V_TODAY) draw_today();
+    else if (mn.v == V_LIST) draw_list();
+    else if (mn.v == V_RECORD) draw_record();
+    else draw_about();
 }
 
 static void draw() {
@@ -270,7 +407,8 @@ static void draw() {
         circle(64, 44, 14, 0);
         centred(66, "HOLD BOTH"); centred(84, "TO SIGN");
         tab("BACK", 1);
-    } else draw_log();
+    } else if (mn.v != V_HOME) draw_menu();
+    else draw_log();
     show();
 }
 
@@ -355,6 +493,12 @@ static void apply_log(plain_event ev) {
     size_t from = lg.core.n_marks;
     int wrote = 0;
     if (lb_stage_of(&lg) != LB_READY) { if (ev == EV_A) open_log(); return; }
+    if (telling < 0 && !lg.p.held && (mn.v != V_HOME || ev == EV_BOTH)) {
+        static int which[LB_MAX_RECORDS];
+        if (menu_press(&mn, ev, filtered(which))) lg.p.held = 1;
+        done_at = 0;
+        return;
+    }
     if (telling >= 0) {
         if (ev == EV_A) {
             wrote = lb_tell(&lg, (plain_end)telling, STEPS[step_at], uptime_ms());
@@ -407,6 +551,15 @@ static void serial_command(int c) {
     else if (c == 'h') apply(EV_BOTH);
     else if (c == 'A') apply(EV_HOLD_A);
     else if (c == 'B') apply(EV_HOLD_B);
+    else if (c == 'v') { /* v<n>: show a menu screen without pressing anything */
+        menu keep = mn;
+        int n = (int)Serial.parseInt();
+        menu_home(&mn);
+        mn.v = n <= 1 ? V_RING : n == 2 ? V_TODAY : n == 3 ? V_LIST : n == 4 ? V_RECORD : V_LOG;
+        if (n == 4) mn.cursor = 1;
+        draw();
+        mn = keep;
+    }
     else if (c == 'f') frame(constrain((int)Serial.parseInt(), 1, 16)); /* to inspect */
     else if (c == 'T') { /* T<utc seconds> <minutes east of UTC> */
         struct timeval tv = {};
@@ -500,6 +653,8 @@ void loop() {
     while (Serial.available()) serial_command(Serial.read());
     uint32_t quiet = millis() - last_input;
     if (telling >= 0 && quiet > STEP_MS) { telling = -1; draw(); }
+    /* a menu left alone goes home, so a press on a dark screen is never lost in it */
+    if (mn.v != V_HOME && quiet > DARK_MS) { menu_home(&mn); draw(); }
     if (done_at && millis() - done_at > DONE_MS) { done_at = 0; lg.p.kind = K_WORK; draw(); }
     if (failed_at && millis() - failed_at > DONE_MS) { failed_at = 0; draw(); }
     /* only while out: punching out must stay a single press */

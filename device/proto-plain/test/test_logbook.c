@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "logbook.h"
 #include "name.h"
@@ -70,8 +71,12 @@ int main(void) {
     assert(lb_press(&l, EV_B, 26 * MIN) == -1);
     assert(l.p.state == ST_IN && l.core.n_marks == before);
     broken = 0;
+    before = l.core.n_marks;
     assert(lb_tell(&l, END_START, 5, 30 * MIN) == 1);
     assert(l.p.start_told && l.p.start_ms == (int64_t)(5 * MIN));
+    const babb_mark *said = &l.core.marks[before], *ok = &l.core.marks[before + 1];
+    assert(l.core.n_marks == before + 2 && said->stratum == BABB_REPORTED && !said->cite);
+    assert(ok->stratum == BABB_ENACTED && ok->cite == said->seq && ok->instance == said->instance);
 
     size_t len = j.len;
     boot(&l, &j, 2, len);                                /* open across power-off */
@@ -86,6 +91,40 @@ int main(void) {
     len = j.len;
     boot(&l, &j, 3, len);
     assert(l.p.state == ST_OUT && l.p.ended);
+
+    /* a statement with no confirmation (power lost between the two) moves nothing */
+    babb_mark lone;
+    memset(&lone, 0, sizeof lone);
+    lone.phase = BABB_FACET; lone.stratum = BABB_REPORTED; lone.provided_min = 30;
+    lone.instance = 99; lone.tick_occ = 40 * MIN;
+    int64_t end_before = l.p.end_ms;
+    assert(!babb_submit(&l.core, LANE_DISPOSITION, &lone) && babb_pump(&l.core, 40 * MIN) == 1);
+    lb_fold(&l);
+    assert(l.p.state == ST_OUT && l.p.end_ms == end_before);
+
+    /* told times written the older way are still read */
+    assert(babb_punch_begin(&l.core, BABB_WORK, 50 * MIN, 0));
+    lb_fold(&l);
+    lone.phase = BABB_DISPOSITION; lone.instance = l.instance;
+    lone.provided_min = 5; lone.tick_occ = 70 * MIN;
+    assert(!babb_submit(&l.core, LANE_DISPOSITION, &lone) && babb_pump(&l.core, 70 * MIN) == 1);
+    lb_fold(&l);
+    assert(l.p.state == ST_OUT && l.p.end_told && l.p.end_ms == (int64_t)(65 * MIN));
+
+    /* print one told begin and end for tool/materialize.py */
+    if (getenv("DUMP")) {
+        assert(lb_tell(&l, END_START, 3, 90 * MIN) == 1);
+        assert(lb_tell(&l, END_START, 2, 91 * MIN) == 1);
+        assert(lb_tell(&l, END_END, 1, 100 * MIN) == 1);
+        for (size_t i = 0; i < l.core.n_marks; i++) {
+            const babb_mark *m = &l.core.marks[i];
+            printf("MARK seq=%u boot=%u phase=%u stratum=%u cls=%u tick=%llu min=%u wall=%u inst=%u cite=%u '%s'\n",
+                   (unsigned)m->seq, (unsigned)m->boot_id, m->phase, m->stratum, m->cls,
+                   (unsigned long long)m->tick_occ, m->provided_min,
+                   (unsigned)m->wall_epoch_min, (unsigned)m->instance, (unsigned)m->cite, m->assoc);
+        }
+        return 0;
+    }
     puts("logbook: all checks passed");
     return 0;
 }

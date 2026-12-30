@@ -10,7 +10,8 @@ import sys
 
 sys.dont_write_bytecode = True  # leave the STREAM checkout untouched
 sys.path.insert(0, sys.argv[1])
-from stream_kernel.kernel import OPEN, Act, Kernel, Phase, Scope, Stratum  # noqa: E402
+from stream_kernel.kernel import (OPEN, Act, Kernel, Phase, Scope, Stratum,  # noqa: E402
+                                  act_digest)
 
 PORT = ('/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_'
         'F4:12:FA:59:DD:58-if00')
@@ -87,7 +88,7 @@ def acts(marks):
                             "scope": Scope(OPEN, OPEN, DEVICE, OPEN, OPEN)}
     yield 1, "initiate: this device's board", Act(
         "initiate", owner, DEVICE, data={**board, "parent": ROOT})
-    kind = "work"
+    kind, said = "work", {}
     for m in marks:
         phase = m["phase"]
         if phase not in (BEGIN, END, SUSPEND, RESUME, FACET, DISPOSITION):
@@ -95,18 +96,34 @@ def acts(marks):
         told = m["stratum"] == 1
         if phase == BEGIN:
             kind = CLS[m["cls"]]
-        verb = 33 if phase == SUSPEND else 32
-        if told:
-            verb += 64  # the reported twin
+        roles = {"s": owner, "o": "own-time", "k": kind, "m": {"type": "void"}}
+        data = {"tick": m["tick"] // 1000, **({"minutes_earlier": m["min"]} if told else {})}
+        if told and phase == FACET and not m["cite"]:
+            # a statement: a reported instant, recorded by whatever confirms it
+            act = Act("act", owner, DEVICE, verb=96, phase=Phase.INSTANT,
+                      stratum=Stratum.REPORTED, roles={**roles, "src": "owner"}, data=data)
+            said[m["seq"]] = act_digest(act)
+            yield m["seq"], f"said: {kind}, {m['min']} min earlier", act
+            continue
+        cites = (said[m["cite"]],) if m["cite"] in said else ()
+        if cites:
+            data["records"] = cites[0]
+        if phase == FACET and cites:
+            # a start moved earlier: a later entry, never an edit (8.1)
+            act = Act("act", owner, DEVICE, verb=3, cites=cites,
+                      roles={**roles, "m": {"type": "text", "value": "started earlier"},
+                             "owner": owner}, data=data)
+            yield m["seq"], "confirmed: start was earlier (SUPERSEDE)", act
+            continue
+        verb = (33 if phase == SUSPEND else 32) + (64 if told else 0)
         shape = {BEGIN: Phase.BEGIN, END: Phase.END, DISPOSITION: Phase.END}.get(phase, Phase.INSTANT)
-        said = {"tick": m["tick"] // 1000, **({"minutes_earlier": m["min"]} if told else {})}
-        yield m["seq"], f"{'told' if told else 'punched'} {kind} position {verb} {shape.name.lower()}", Act(
-            "act", owner, DEVICE, verb=verb, phase=shape,
+        if m["inst"]:
+            data["key"] = f"s{m['inst']}"  # the device's key for this stretch
+        label = "confirmed" if cites else "told" if told else "punched"
+        yield m["seq"], f"{label} {kind} position {verb} {shape.name.lower()}", Act(
+            "act", owner, DEVICE, verb=verb, phase=shape, cites=cites,
             stratum=Stratum.REPORTED if told else Stratum.ENACTED,
-            # one place for every stretch: a new "o" each time refuses 703
-            roles={"s": owner, "o": "own-time", "k": kind,
-                   "m": {"type": "void"}, **({"src": "owner"} if told else {})},
-            data=said)
+            roles={**roles, **({"src": "owner"} if told else {})}, data=data)
 
 
 def main():

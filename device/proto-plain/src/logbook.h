@@ -53,6 +53,17 @@ int lb_anchor(logbook *l, uint32_t utc_min, int tz_min, uint64_t now);
 int lb_press(logbook *l, plain_event ev, uint64_t now);
 int lb_tell(logbook *l, plain_end end, int minutes, uint64_t now);
 
+/* A told time is two entries: a statement (reported, changes nothing by itself)
+ * and the enacted entry that confirms it by citing it. This gives the time a
+ * mark stands for and whether it was told; 0 if the mark moves nothing. */
+int lb_read(const logbook *l, const babb_mark *m, int64_t *t, int *told);
+/* The statement a mark confirms, or NULL. */
+const babb_mark *lb_report_of(const logbook *l, const babb_mark *m);
+
+/* A time from an earlier boot with no clock: ordered, but not placeable. */
+#define LB_UNKNOWN(t) ((t) < INT64_MIN / 8)
+/* A mark's entry time on this boot's clock. */
+int64_t lb_when(const logbook *l, const babb_mark *m);
 /* Wall time of a fold time, as local minutes of the day; -1 if unknown. */
 int lb_clock(const logbook *l, int64_t ms);
 #endif
