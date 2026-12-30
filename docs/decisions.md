@@ -353,6 +353,35 @@ Status: **owner decision.**
 
 ---
 
+### D-36 — Codes only on device; rename next/ to device/
+
+Date: 2026-12-29. Owner: names on device not a startup requirement; codes-only is
+higher opsec for those who want it. Names not forbidden. Rename next/ to device/ in operational update.
+Status: **owner decision.**
+
+---
+
+### D-37 — NASA telemetry readout face style
+
+Date: 2026-12-29. Owner chose Scenario H NASA Telemetry
+Readout style for device face. Profile/entity selection simple
+selection now, PIN later.
+Status: **owner decision.**
+
+---
+
+### D-38 — babb-sync device tool, babb-app operator tool; plain language
+
+Date: 2026-12-29. Owner: babb-sync interacts with devices;
+babb-app CLI/eventually GUI creates profiles, manipulates
+functional points; deep operator mode vs employee/team-leader
+routine mode. UI packs distinct from STREAM packs. Face
+language to suit tradesmen and farmers; CLS/EVENT/INST/FACET
+rejected as user vocabulary.
+Status: **owner decision.**
+
+---
+
 ## Retired / Superseded
 
 *(none yet)*

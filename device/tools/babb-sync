@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""babb-sync: host companion for the Babb T-QT Pro device.
+
+Daily ritual: plug in, `babb-sync anchor`, pocket it; at night
+`babb-sync export` pulls the journal JSONL, verifies the integrity
+chain by reconstructing each binary record (docs/04), and archives
+a dated copy with a SHA-256 manifest.
+
+Stdlib only. Serial via termios (POSIX); no pyserial dependency.
+Codes only ever cross this wire (D-36): no customer/job names.
+"""
+import argparse, binascii, datetime, glob, hashlib, json, os, struct
+import sys, time
+
+PHASES = ["BEGIN","END","SUSPEND","RESUME","FACET","ASSEMBLY",
+          "DISPOSITION","ANCHOR","SESSION","LAP"]
+CLASSES = ["WORK","LEARN","TEACH","RELATED","PAUSE","REST"]
+
+# ---------- serial transport ----------
+class SerialPort:
+    """Minimal termios serial, 115200 8N1 raw."""
+    def __init__(self, path, timeout=5.0):
+        import termios
+        self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        attrs = termios.tcgetattr(self.fd)
+        attrs[0] = 0; attrs[1] = 0; attrs[3] = 0          # raw in/out/local
+        attrs[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
+        attrs[4] = termios.B115200; attrs[5] = termios.B115200
+        attrs[6][termios.VMIN] = 0; attrs[6][termios.VTIME] = 1
+        termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
+        self.timeout = timeout
+        self.buf = b""
+    def write_line(self, line):
+        os.write(self.fd, (line.rstrip("\n") + "\n").encode())
+    def read_line(self, timeout=None):
+        deadline = time.time() + (timeout or self.timeout)
+        while b"\n" not in self.buf:
+            if time.time() > deadline:
+                raise TimeoutError("device did not answer")
+            try:
+                chunk = os.read(self.fd, 4096)
+            except BlockingIOError:
+                chunk = b""
+            if chunk:
+                self.buf += chunk
+            else:
+                time.sleep(0.02)
+        line, self.buf = self.buf.split(b"\n", 1)
+        return line.decode(errors="replace").strip()
+    def close(self):
+        os.close(self.fd)
+
+def candidate_ports():
+    pats = ["/dev/ttyACM*", "/dev/ttyUSB*", "/dev/cu.usbmodem*",
+            "/dev/cu.usbserial*", "/dev/tty.usbmodem*"]
+    found = []
+    for p in pats:
+        found += sorted(glob.glob(p))
+    return found
+
+def open_device(path=None, transport=None):
+    """Explicit --port / $BABB_PORT wins; else auto-find by probing
+    STATUS on each candidate until one answers like a Babb."""
+    if transport is not None:
+        return transport
+    path = path or os.environ.get("BABB_PORT")
+    if path:
+        return SerialPort(path)
+    errors = []
+    for cand in candidate_ports():
+        try:
+            dev = SerialPort(cand, timeout=2.0)
+            dev.write_line("STATUS")
+            line = dev.read_line()
+            if line.startswith("JOURNAL "):
+                dev.pending_status = line
+                return dev
+            dev.close(); errors.append(f"{cand}: not a Babb ({line!r})")
+        except Exception as e:  # noqa: BLE001 - report and try next
+            errors.append(f"{cand}: {e}")
+    raise SystemExit("no Babb device found. Plug it in, or pass "
+                     "--port. Tried: " + ("; ".join(errors) or "no serial ports"))
+
+# ---------- protocol ----------
+def cmd_status(dev):
+    if getattr(dev, "pending_status", None):
+        line, dev.pending_status = dev.pending_status, None
+    else:
+        dev.write_line("STATUS")
+        line = dev.read_line()
+    if not line.startswith("JOURNAL "):
+        raise SystemExit(f"unexpected STATUS reply: {line!r}")
+    fields = dict(kv.split("=", 1) for kv in line.split()[1:] if "=" in kv)
+    anchor = {}
+    try:
+        aline = dev.read_line(timeout=1.0)
+        if aline.startswith("ANCHOR "):
+            anchor = dict(kv.split("=", 1) for kv in aline.split()[1:]
+                          if "=" in kv)
+    except TimeoutError:
+        pass
+    return fields, anchor
+
+def print_status(fields, anchor):
+    ok = fields.get("ok") == "1"
+    print(f"journal: {'ok' if ok else 'NO JOURNAL'}  "
+          f"marks={fields.get('marks')} gaps={fields.get('gaps')} "
+          f"torn={fields.get('torn')}B free={fields.get('free')}B "
+          f"capacity~{fields.get('cap_marks')} marks "
+          f"next_seq={fields.get('next_seq')}")
+    wall = int(anchor.get("wall", 0) or 0)
+    if wall:
+        tz = int(anchor.get("tz", 0))
+        when = datetime.datetime.fromtimestamp(
+            wall * 60, datetime.timezone(datetime.timedelta(minutes=tz)))
+        print(f"anchor:  {when:%Y-%m-%d %H:%M} (tz {tz:+d} min, "
+              f"boot {anchor.get('boot')})")
+    else:
+        print("anchor:  none recorded — run `babb-sync anchor`")
+
+def cmd_anchor(dev, now=None):
+    now = now or datetime.datetime.now().astimezone()
+    epoch_min = int(now.timestamp() // 60)
+    tz_min = int(now.utcoffset().total_seconds() // 60)
+    dev.write_line(f"ANCHOR {epoch_min} {tz_min}")
+    line = dev.read_line()
+    if not line.startswith("ANCHOR-OK"):
+        raise SystemExit(f"anchor refused: {line!r}")
+    print(f"anchored: {now:%Y-%m-%d %H:%M} tz {tz_min:+d} min ({line})")
+    return line
+
+def cmd_export(dev):
+    dev.write_line("EXPORT")
+    lines, total = [], 0
+    while True:
+        line = dev.read_line(timeout=30.0)
+        if line.startswith("EXPORT-END"):
+            total = int(line.split("bytes=")[1])
+            break
+        if line.startswith("{"):
+            lines.append(line)
+    payload = "".join(l + "\n" for l in lines)
+    if len(payload.encode()) != total:
+        raise SystemExit(f"export byte count mismatch: got "
+                         f"{len(payload.encode())}, device said {total}")
+    return payload
+
+# ---------- chain verification (docs/04 record reconstruction) ----------
+def _record(ver, rtype, seq, prev_chain, payload):
+    hdr = struct.pack("<2sBBHIIH", b"BJ", ver, rtype, len(payload),
+                      seq, prev_chain, 0)
+    crc = binascii.crc32(hdr + payload) & 0xFFFFFFFF
+    return crc
+
+def _mark_payload(m, ver):
+    assoc = m.get("assoc", "").encode()[:7].ljust(8, b"\0")
+    p = struct.pack("<QQIII BBBB H", m["occ"], m["commit"], m["boot"],
+                    m["inst"], m["cite"], m["cls"], m["phase"],
+                    m["stratum"], m["sanc"], m["prov"]) + assoc
+    if ver >= 2:
+        p += b"\0\0" + struct.pack("<I", m["inst2"])
+    if ver >= 3:
+        p += struct.pack("<IhH", m.get("wall", 0), m.get("tz", 0), 0)
+    return p
+
+def verify_chain(marks):
+    """Reconstruct stub+mark records; each mark's exported chain
+    must equal the CRC of its reconstructed record chained from
+    the previous record. Returns (verified, gaps, error). A seq
+    jump means a gap stub the export cannot reconstruct: the
+    segment after it is reported unverifiable, never assumed."""
+    chain, verified, gaps, prev_seq = 0, 0, [], 0
+    for m in marks:
+        if m["seq"] != prev_seq + 1:
+            gaps.append((prev_seq + 1, m["seq"] - 1))
+            return verified, gaps, (f"seq gap {prev_seq+1}..{m['seq']-1}: "
+                                    "chain unverifiable past typed gap")
+        ok = False
+        for ver in (3, 2, 1):
+            stub = struct.pack("<QI", m["occ"], m["boot"])
+            c1 = _record(ver, 1, m["seq"], chain, stub)
+            c2 = _record(ver, 2, m["seq"], c1, _mark_payload(m, ver))
+            if c2 == m.get("chain"):
+                chain, ok = c2, True
+                break
+        if not ok:
+            return verified, gaps, f"chain mismatch at seq {m['seq']}"
+        verified += 1
+        prev_seq = m["seq"]
+    return verified, gaps, None
+
+def archive(payload, out_dir, now=None):
+    now = now or datetime.datetime.now()
+    os.makedirs(out_dir, exist_ok=True)
+    name = f"babb-export-{now:%Y%m%d-%H%M%S}.jsonl"
+    path = os.path.join(out_dir, name)
+    with open(path, "w") as f:
+        f.write(payload)
+    digest = hashlib.sha256(payload.encode()).hexdigest()
+    with open(path + ".sha256", "w") as f:
+        f.write(f"{digest}  {name}\n")
+    return path, digest
+
+def summarise(marks):
+    by_phase = {}
+    for m in marks:
+        name = PHASES[m["phase"]] if m["phase"] < len(PHASES) else str(m["phase"])
+        by_phase[name] = by_phase.get(name, 0) + 1
+    anchors = [m for m in marks if m["phase"] == 7 and m.get("wall")]
+    print(f"marks: {len(marks)}  " +
+          "  ".join(f"{k}={v}" for k, v in sorted(by_phase.items())))
+    if anchors:
+        a = anchors[-1]
+        when = datetime.datetime.fromtimestamp(
+            a["wall"] * 60,
+            datetime.timezone(datetime.timedelta(minutes=a.get("tz", 0))))
+        print(f"last anchor: {when:%Y-%m-%d %H:%M} (seq {a['seq']})")
+
+def main(argv=None, transport=None):
+    ap = argparse.ArgumentParser(prog="babb-sync", description=__doc__)
+    ap.add_argument("--port", help="serial port (default: auto-find)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("anchor", help="send host wall time; recorded as journal mark")
+    sub.add_parser("status", help="journal + anchor status")
+    ex = sub.add_parser("export", help="pull JSONL, verify chain, archive")
+    ex.add_argument("--out", default=os.path.expanduser("~/babb-exports"),
+                    help="archive directory (default ~/babb-exports)")
+    args = ap.parse_args(argv)
+    dev = open_device(args.port, transport)
+    try:
+        if args.cmd == "anchor":
+            cmd_anchor(dev)
+        elif args.cmd == "status":
+            print_status(*cmd_status(dev))
+        elif args.cmd == "export":
+            payload = cmd_export(dev)
+            marks = [json.loads(l) for l in payload.splitlines() if l]
+            verified, gaps, err = verify_chain(marks)
+            summarise(marks)
+            if err:
+                print(f"chain: {verified}/{len(marks)} verified; {err}",
+                      file=sys.stderr)
+            else:
+                print(f"chain: {verified}/{len(marks)} verified")
+            path, digest = archive(payload, args.out)
+            print(f"archived: {path}\nsha256:   {digest}")
+            if err:
+                return 2
+    finally:
+        if transport is None:
+            dev.close()
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
