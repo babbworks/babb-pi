@@ -29,7 +29,8 @@ every hint.
 
 ## Menu layers
 
-`TODAY / TOTALS / CODE / NEARBY / DAY / HELP`, in that order.
+`TODAY / TOTALS / CODE / ADD REPORTED / ADD PLANNED / NEARBY /
+DAY / HELP`, in that order.
 
 - TODAY — history list; pick a row to correct its code
   (superseding facet, D-18); back to menu.
@@ -37,14 +38,28 @@ every hint.
   THIS MONTH / ALL TIME; pick shows the face; back to the
   totals list, then menu, then home.
 - CODE — recent-first code list, `-- none --` first, `new...`
-  last (digit-wheel still owed; back still works from it).
+  last opening the digit/letter wheel (R1/L1 spin, R-hold add,
+  L-hold delete, both-single done).
+- ADD REPORTED — hollow-token entry making up a missed punch
+  (D-16): kind → code → day → hour → minute → length → save.
+  Counts in totals, labelled reported, never runs. Future
+  starts refuse; no clock refuses (nothing invented).
+- ADD PLANNED — dashed-token future entry, same wheels.
+  Never counts, never runs; past starts refuse.
   While the tray is open after a punch, both-single opens the
   menu with the cursor already on CODE, so tagging stays
   both-single → R-hold → pick.
-- NEARBY — list → one face → back to list. View-only stub, no
-  radio yet, labelled on the face.
-- DAY — CLOSE DAY (confirm face, R-hold closes, back cancels),
-  REOPEN DAY and CLOCK SET faces (view-only for now).
+- NEARBY — Bonjour presence state machine (port/bonjour):
+  listening shares nothing, pick peer → ask → waiting →
+  granted/denied, grants scoped and expiring. BLE radio driver
+  not in this build (BABB_BLE stub); no peer is invented, so
+  the list honestly reads `none heard` until the driver lands.
+- DAY — CLOSE DAY (session mark), REOPEN DAY (reported mark
+  from locked, never deletion), CLOCK SET (request face; USB
+  anchor arrival satisfies it), EXPORT (USB lifecycle face;
+  serial export unlocks ARCHIVE), ARCHIVE (checkpoint mark
+  after verified export; partition truncate stays explicit
+  serial act).
 - HELP — LEGEND (six kind symbols + token), GESTURES, CODES
   READ. The legend is also the **first-use face**: start screen
   both-hold lands on it once per boot, both-single back home.
@@ -91,17 +106,20 @@ asserts home is reached in ≤5 steps; cursor restoration and each
 layer path are asserted end-to-end. Intentional non-exits, not
 dead ends: START (both-hold only), LOCKED (both-hold reopens;
 reopen-as-reported-mark still owed), SLEEP (any press wakes),
-NO LOG (USB). Known owed, back path present: `new...` digit
-wheel, NEARBY radio, REOPEN/CLOCK SET actions, smooth font for
-dense rows, real `b` mark. `APP_HOME` enum value is legacy and
+NO LOG (USB). Known owed: BLE radio driver, archive partition
+truncate automation, real `b` mark (visual-trials). `APP_HOME` enum value is legacy and
 unreachable.
 
-Faces: 47 (LEGEND and GESTURES added). Reachable in app flow:
-33 of 47; built-only are launch variants and Bonjour stubs as
-listed in `docs/10-ui-audit.md`.
+Faces: 51. Reachable in app flow: 47 of 51. Built-only:
+START_AUTO, MAKE_LOG (superseded by GENESIS ceremony),
+NEARBY_LOOKING, NEARBY_ASK (ask goes direct from NEARBY_ONE).
+Launch variants wired at boot (GENESIS/LOG_MADE/POWER_BACK/
+ARCHIVED/UPDATED/WAKE); NEARBY_ASKED surfaces via radio
+callback in app_tick.
+See docs/12-fullest-expression.md for honest partials.
 
 Tests: `make test-all` green — core 20, port 30,
 characterization 6, journal-grid 47, crash-flood 1,576 cases /
-14,067 checks 0 findings, flash 34, ui 1,116 checks, tools pass.
+14,067 checks 0 findings, flash 34, ui 1,360 checks, tools pass.
 Firmware compile/flash on tpad still owed; judge on device
 whether both-single → menu → CODE is fast enough after a punch.

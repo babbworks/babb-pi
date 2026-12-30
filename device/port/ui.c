@@ -8,8 +8,9 @@ static const char *face_names[]={"","START","START","NO LOG","MAKE LOG",
 "BREAK","OVER","PICK CODE","TAG","CODES","TOTALS","BY CODE","BY TAG",
 "COMBO","MASTER","ALL TIME","THIS WEEK","THIS MONTH","NEARBY","NEARBY",
 "NEARBY","ASK","WAITING","ASKED","GRANTED","CLOSE DAY?","CLOSED",
-"REOPEN","CLOCK SET","NO LOG","LOG FULL","LEGEND","GESTURES"};
-const char *ui_face_name(ui_face f){return (f>=1&&f<=47)?face_names[f]:"?";}
+"REOPEN","CLOCK SET","NO LOG","LOG FULL","LEGEND","GESTURES","ADD",
+"NEW CODE","GENESIS","EXPORT"};
+const char *ui_face_name(ui_face f){return (f>=1&&f<=51)?face_names[f]:"?";}
 static const char *icon_names[]={"menu","home","back","next","pick","new",
 "lap","totals","code","tag","profile","seal","check","reported","planned",
 "clock","anchor","log-ok","log-full","log-no","export","archive","lock",
@@ -54,7 +55,9 @@ static unsigned totals_impl(const babb_core*c,uint64_t eval,ui_total_row*rows,un
         for(j=0;j<nsp;j++)if(sp[j].inst==m->instance)t=&sp[j];
         if(m->phase==BABB_BEGIN&&!t&&nsp<128){t=&sp[nsp++];t->inst=m->instance;
             t->seq=m->seq;t->seg=m->tick_occ;t->cls=m->cls;
-            snprintf(t->assoc,8,"%s",m->assoc);}
+            snprintf(t->assoc,8,"%s",m->assoc);
+            if(m->stratum==BABB_REPORTED&&m->provided_min){
+                t->accum=(uint64_t)m->provided_min*60000;t->state=2;}}
         else if(m->phase==BABB_LAP){
             if(t&&t->state==0)t->accum+=m->tick_occ>t->seg?m->tick_occ-t->seg:0;
             if(t)t->state=2;
@@ -83,6 +86,84 @@ static unsigned totals_impl(const babb_core*c,uint64_t eval,ui_total_row*rows,un
 unsigned ui_totals_by_code(const babb_core*c,uint64_t e,ui_total_row*r,unsigned m){return totals_impl(c,e,r,m,0);}
 unsigned ui_totals_by_tag(const babb_core*c,uint64_t e,ui_total_row*r,unsigned m){return totals_impl(c,e,r,m,1);}
 unsigned ui_totals_combo(const babb_core*c,uint64_t e,ui_total_row*r,unsigned m){return totals_impl(c,e,r,m,2);}
+/* Wall placement of a span start: entry spans carry claimed
+ * wall; punched spans place via any anchor in the same boot
+ * (wall = anchor wall + tick delta). 0 = unplaced. */
+static uint32_t span_wall(const babb_core*c,const babb_mark*m){
+    size_t i;
+    if(m->wall_epoch_min&&(m->stratum!=BABB_ENACTED))return m->wall_epoch_min;
+    for(i=0;i<c->n_marks;i++){const babb_mark*a=&c->marks[i];
+        if(a->phase==BABB_ANCHOR&&a->boot_id==m->boot_id&&a->wall_epoch_min){
+            long w=(long)a->wall_epoch_min+
+                (long)((int64_t)m->tick_occ-(int64_t)a->tick_occ)/60000;
+            return w>0?(uint32_t)w:0;}}
+    return 0;}
+static void civil2(long days,int*y,unsigned*mo,unsigned*d){
+    long z=days+719468,era=(z>=0?z:z-146096)/146097;
+    unsigned doe=(unsigned)(z-era*146097);
+    unsigned yoe=(doe-doe/1460+doe/36524-doe/146096)/365;
+    long yy=(long)yoe+era*400; unsigned doy=doe-(365*yoe+yoe/4-yoe/100);
+    unsigned mp=(5*doy+2)/153;
+    *d=doy-(153*mp+2)/5+1;*mo=mp<10?mp+3:mp-9;*y=(int)(yy+(*mo<=2));}
+void ui_totals_window(const babb_core*c,uint64_t eval,int window,
+                      uint32_t now_wall,int tz,
+                      uint64_t by_class[BABB_CLASS_COUNT],
+                      uint64_t *unplaced){
+    /* Reuse span replay via totals_impl-like walk: durations per
+     * span, then filter by placed start wall. */
+    static span sp[128]; static uint32_t spwall[128];
+    unsigned nsp=0,j; size_t i; long now_local,lo=0,hi=0;
+    memset(sp,0,sizeof sp);memset(spwall,0,sizeof spwall);
+    memset(by_class,0,sizeof(uint64_t)*BABB_CLASS_COUNT);
+    if(unplaced)*unplaced=0;
+    for(i=0;i<c->n_marks;i++){const babb_mark*m=&c->marks[i];span*t=0;
+        if(m->stratum==BABB_PROJECTED)continue;
+        for(j=0;j<nsp;j++)if(sp[j].inst==m->instance)t=&sp[j];
+        if(m->phase==BABB_BEGIN&&!t&&nsp<128){t=&sp[nsp];
+            spwall[nsp]=span_wall(c,m);nsp++;
+            t->inst=m->instance;t->seq=m->seq;t->seg=m->tick_occ;
+            t->cls=m->cls;snprintf(t->assoc,8,"%s",m->assoc);
+            if(m->stratum==BABB_REPORTED&&m->provided_min){
+                t->accum=(uint64_t)m->provided_min*60000;t->state=2;}}
+        else if(m->phase==BABB_LAP){
+            if(t&&t->state==0)t->accum+=m->tick_occ>t->seg?m->tick_occ-t->seg:0;
+            if(t)t->state=2;
+            if(nsp<128){t=&sp[nsp];spwall[nsp]=span_wall(c,m);nsp++;
+                t->inst=m->instance2;t->seq=m->seq;t->seg=m->tick_occ;
+                t->cls=m->cls;snprintf(t->assoc,8,"%s",m->assoc);}}
+        else if(t&&m->phase==BABB_SUSPEND&&t->state==0){
+            t->accum+=m->tick_occ>t->seg?m->tick_occ-t->seg:0;t->state=1;}
+        else if(t&&m->phase==BABB_RESUME&&t->state==1){
+            t->seg=m->tick_occ;t->state=0;}
+        else if(t&&(m->phase==BABB_END||m->phase==BABB_DISPOSITION)&&t->state!=2){
+            if(t->state==0)t->accum+=m->tick_occ>t->seg?m->tick_occ-t->seg:0;
+            t->state=2;}}
+    now_local=(long)now_wall+tz;
+    if(window==0){lo=(now_local/1440)*1440;hi=lo+1440;}
+    else if(window==1){long day=now_local/1440;
+        long dow=((day+3)%7+7)%7; /* 1970-01-01 Thu; Mon=0 */
+        lo=(day-dow)*1440;hi=lo+7*1440;}
+    else if(window==2){int y;unsigned mo,d;
+        civil2(now_local/1440,&y,&mo,&d);(void)d;
+        /* days from civil (Hinnant) for month start/end */
+        {int yy=y-(mo<=2);unsigned era=(unsigned)(yy>=0?yy:yy-399)/400;
+         unsigned yoe=(unsigned)(yy-(int)era*400);
+         unsigned mp=mo>2?mo-3:mo+9;
+         unsigned doy=(153*mp+2)/5;
+         unsigned doe=yoe*365+yoe/4-yoe/100+doy;
+         lo=((long)era*146097+(long)doe-719468)*1440;
+         mo++;if(mo>12){mo=1;y++;}
+         yy=y-(mo<=2);era=(unsigned)(yy>=0?yy:yy-399)/400;
+         yoe=(unsigned)(yy-(int)era*400);mp=mo>2?mo-3:mo+9;
+         doy=(153*mp+2)/5;doe=yoe*365+yoe/4-yoe/100+doy;
+         hi=((long)era*146097+(long)doe-719468)*1440;}}
+    for(j=0;j<nsp;j++){uint64_t dur=sp[j].accum;long w;
+        if(sp[j].state==0&&eval>sp[j].seg)dur+=eval-sp[j].seg;
+        if(window>=3||!now_wall){by_class[sp[j].cls]+=dur;continue;}
+        if(!spwall[j]){if(unplaced)*unplaced+=dur;continue;}
+        w=(long)spwall[j]+tz;
+        if(w>=lo&&w<hi)by_class[sp[j].cls]+=dur;}
+}
 unsigned ui_code_list(const babb_core*c,const char*const*codes,unsigned nc,
                       char items[][UI_ITEM_LEN],unsigned max){
     unsigned n=0; size_t i;
@@ -108,6 +189,7 @@ static uint16_t fam_color(ui_face f){
     if(f<=32)return 0x87E0;                   /* lime totals */
     if(f<=39)return 0x07FF;                   /* cyan nearby */
     if(f<=43)return 0xFC00;                   /* orange lock/clock */
+    if(f>=48)return 0xF81F;                   /* pink entry/genesis */
     return 0xF800;}                           /* red fault */
 static ui_icon fam_icon(ui_face f){
     switch(f){
@@ -142,6 +224,10 @@ static ui_icon fam_icon(ui_face f){
     case UI_FACE_LEGEND: return IC_SEAL;
     case UI_FACE_GESTURES: return IC_MENU;
     case UI_FACE_LOG_FULL: return IC_LOG_FULL;
+    case UI_FACE_ADD_ENTRY: return IC_REPORTED;
+    case UI_FACE_NEW_CODE: return IC_CODE;
+    case UI_FACE_GENESIS: return IC_SEAL;
+    case UI_FACE_EXPORT: return IC_EXPORT;
     default: return IC_WARNING;}}
 static void L(ui_model*o,int i,const char*s){snprintf(o->lines[i],32,"%s",s);}
 static void Lf(ui_model*o,int i,const char*fmt,const char*a){
@@ -152,7 +238,7 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
     memset(out,0,sizeof *out); out->face=face;
     out->icon=fam_icon(face); out->color565=fam_color(face);
     out->bonjour_stub=(face>=33&&face<=39);
-    snprintf(out->state,sizeof out->state,"%s",face==UI_FACE_COUNTING||face==UI_FACE_LAP?"WORK":face==UI_FACE_POWER_BACK?"POWER":face==UI_FACE_HOME_NO_CLOCK?"NO CLOCK":face==UI_FACE_REST_OR_BREAK?"REST?":face==UI_FACE_PICK_CODE?"CODE":face==UI_FACE_TOTALS_TODAY||face==UI_FACE_TOTALS_CODE||face==UI_FACE_TOTALS_TAG||face==UI_FACE_TOTALS_COMBO?"TOTALS":face==UI_FACE_MASTER_WEEK?"WEEK":face==UI_FACE_MASTER_MONTH?"MONTH":face==UI_FACE_CLOSE_DAY?"CLOSE?":face==UI_FACE_CLOCK_SET?"CLOCK":face==UI_FACE_MAKE_LOG?"MAKE LOG":ui_face_name(face));
+    snprintf(out->state,sizeof out->state,"%s",face==UI_FACE_COUNTING||face==UI_FACE_LAP?"WORK":face==UI_FACE_POWER_BACK?"POWER":face==UI_FACE_HOME_NO_CLOCK?"NO CLOCK":face==UI_FACE_REST_OR_BREAK?"REST?":face==UI_FACE_PICK_CODE?"CODE":face==UI_FACE_TOTALS_TODAY||face==UI_FACE_TOTALS_CODE||face==UI_FACE_TOTALS_TAG||face==UI_FACE_TOTALS_COMBO?"TOTALS":face==UI_FACE_MASTER_WEEK?"WEEK":face==UI_FACE_MASTER_MONTH?"MONTH":face==UI_FACE_CLOSE_DAY?"CLOSE?":face==UI_FACE_CLOCK_SET?"CLOCK":face==UI_FACE_MAKE_LOG?"MAKE LOG":face==UI_FACE_ADD_ENTRY?(ctx->entry_reported?"REPORTED":"PLANNED"):ui_face_name(face));
     snprintf(out->header_time,sizeof out->header_time,"%.5s",ctx->anchored&&ctx->time_str?ctx->time_str:"--:--");
     out->token=UI_TOKEN_PUNCHED; snprintf(out->token_label,16,"PUNCHED");
     snprintf(out->now,sizeof out->now,"NOW %.5s",
@@ -199,11 +285,13 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         Lf(out,4,"LAST %s",ctx->last_punch?ctx->last_punch:"--");
         L(out,5,"LOG OK");break;
     case UI_FACE_MENU: if(!out->has_list){static const char*mi[]=
-        {"TODAY","TOTALS","CODE","NEARBY","DAY","HELP"};
-        ui_list_init(&out->list,mi,6);out->has_list=1;
+        {"TODAY","TOTALS","CODE","ADD REPORTED","ADD PLANNED",
+         "NEARBY","DAY","HELP"};
+        ui_list_init(&out->list,mi,8);out->has_list=1;
         out->list.icons[0]=IC_LAP;out->list.icons[1]=IC_TOTALS;
-        out->list.icons[2]=IC_CODE;out->list.icons[3]=IC_NEARBY;
-        out->list.icons[4]=IC_DAY_CLOSE;out->list.icons[5]=IC_SEAL;}
+        out->list.icons[2]=IC_CODE;out->list.icons[3]=IC_REPORTED;
+        out->list.icons[4]=IC_PLANNED;out->list.icons[5]=IC_NEARBY;
+        out->list.icons[6]=IC_DAY_CLOSE;out->list.icons[7]=IC_SEAL;}
         snprintf(out->hint,36,"Rh pick both back");break;
     case UI_FACE_COUNTING: case UI_FACE_LAP:
         ui_fmt_dur(t.run_ms,out->big,sizeof out->big);
@@ -246,13 +334,21 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
             face==UI_FACE_MASTER_WEEK?"THIS WEEK":
             face==UI_FACE_MASTER_MONTH?"THIS MONTH":"ALL TIME";
         L(out,0,win);
+        {uint64_t bc[BABB_CLASS_COUNT],unp=0;int win_i=
+            face==UI_FACE_TOTALS_TODAY?0:face==UI_FACE_MASTER_WEEK?1:
+            face==UI_FACE_MASTER_MONTH?2:3;
+         ui_totals_window(c,ctx->eval_tick,win_i,
+             ctx->now_wall_epoch_min,ctx->tz_offset_min,bc,&unp);
+         for(i=0;i<6;i++)t.by_class_ms[i]=bc[i];
+         t.work_incl_related_ms=bc[BABB_WORK]+bc[BABB_RELATED];
+         if(unp&&win_i<3)L(out,6,"unplaced not in");}
         for(i=0;i<6;i++){fmt_min(t.by_class_ms[i],b1,sizeof b1);
             snprintf(out->lines[1+i>6?6:1+i],32,"%s %s",babb_class_name(i),b1);}
         fmt_min(t.work_incl_related_ms,b2,sizeof b2);
         /* WORK+REL replaces last line note in hint */
         snprintf(out->hint,36,"WORK+REL %.10s",b2);
-        if(face!=UI_FACE_TOTALS_TODAY&&face!=UI_FACE_MASTER_ALL)
-            L(out,6,"unanchored marked");
+        if(!ctx->now_wall_epoch_min&&face!=UI_FACE_MASTER_ALL)
+            L(out,6,"clock not set");
         break;}
     case UI_FACE_TOTALS_CODE: case UI_FACE_TOTALS_TAG:
     case UI_FACE_TOTALS_COMBO:{
@@ -300,10 +396,31 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         snprintf(out->hint,36,"Rh close both back");break;
     case UI_FACE_DAY_CLOSED: L(out,0,"day closed");L(out,1,"sealed for export");
         snprintf(out->hint,36,"both-hold reopen");break;
-    case UI_FACE_REOPEN_DAY: L(out,0,"REPORT look");
-        L(out,1,"REOPEN reported");break;
-    case UI_FACE_CLOCK_SET: L(out,0,"CLOCK SET");
-        Lf(out,1,"NOW %s",ctx->time_str?ctx->time_str:"--:--");break;
+    case UI_FACE_REOPEN_DAY:
+        if(ctx->day_closed){L(out,0,"day is closed");
+            L(out,1,"both-hold reopen");}
+        else{L(out,0,"day is open");L(out,1,"nothing to reopen");}
+        snprintf(out->hint,36,"both back");break;
+    case UI_FACE_CLOCK_SET:
+        if(ctx->anchored){L(out,0,"CLOCK SET");
+            Lf(out,1,"NOW %s",ctx->time_str?ctx->time_str:"--:--");}
+        else{L(out,0,"CLOCK NOT SET");L(out,1,"plug in USB");
+            L(out,2,"run babb-sync");}
+        snprintf(out->hint,36,"both back");break;
+    case UI_FACE_EXPORT:
+        L(out,0,"plug in USB");L(out,1,"babb-sync export");
+        L(out,2,ctx->archived?"archived ok":"then archive");
+        snprintf(out->hint,36,"both back");break;
+    case UI_FACE_GENESIS:
+        L(out,0,"new log");L(out,1,"confirm birth");
+        L(out,2,"hold both make");
+        snprintf(out->hint,36,"both-hold makes log");break;
+    case UI_FACE_NEW_CODE:
+        snprintf(out->big,24,"%c",ctx->wheel_char?ctx->wheel_char:'A');
+        Lf(out,0,"CODE %s",ctx->wheel_code&&ctx->wheel_code[0]
+            ?ctx->wheel_code:"-");
+        L(out,1,"Rh add ok");
+        snprintf(out->hint,36,"R/L spin Lh del");break;
     case UI_FACE_NO_LOG: L(out,0,"CAN'T RECORD");L(out,1,"NO LOG");
         L(out,2,"no RAM punches");
         snprintf(out->hint,36,"plug in USB");break;
@@ -324,6 +441,26 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
         L(out,0,"L work");L(out,1,"L2 learn");
         L(out,2,"R pause");
         snprintf(out->hint,36,"both menu/back");break;
+    case UI_FACE_ADD_ENTRY:
+        out->token=ctx->entry_reported?UI_TOKEN_REPORTED:UI_TOKEN_PLANNED;
+        snprintf(out->token_label,16,"%s",
+                 ctx->entry_reported?"REPORTED":"PLANNED");
+        out->icon=ctx->entry_reported?IC_REPORTED:IC_PLANNED;
+        Lf(out,0,"STEP %s",ctx->entry_step?ctx->entry_step:"KIND");
+        if(!out->has_list){ /* confirm face */
+            snprintf(out->lines[1],32,"%s %.10s",
+                ctx->selected_cls>=0?babb_class_name(ctx->selected_cls):"WORK",
+                ctx->selected_code?ctx->selected_code:"NO CODE");
+            Lf(out,2,"AT %s",ctx->entry_when?ctx->entry_when:"--");
+            /* length/note ride hint-safe lines via rows below */
+            snprintf(out->hint,36,"%s",ctx->entry_note&&ctx->entry_note[0]
+                ?"both back only":"Rh save both back");
+            if(ctx->entry_note&&ctx->entry_note[0])
+                snprintf(out->lines[0],32,"%.31s",ctx->entry_note);
+            else if(ctx->entry_len)
+                snprintf(out->lines[0],32,"LEN %.20s",ctx->entry_len);
+        } else snprintf(out->hint,36,"R/L move Rh pick");
+        break;
     default: break;
     }
 
@@ -344,6 +481,11 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
      if(strlen(out->hint)>UI_HINT_MAX)
         snprintf(out->hint,sizeof out->hint,"Rh pick both back");
      if(face==UI_FACE_HOME_TODAY||face==UI_FACE_TOTALS_TODAY||face==UI_FACE_MASTER_ALL||face==UI_FACE_MASTER_WEEK||face==UI_FACE_MASTER_MONTH){
+        if(face==UI_FACE_HOME_TODAY&&ctx->now_wall_epoch_min){
+            uint64_t bc[BABB_CLASS_COUNT];
+            ui_totals_window(c,ctx->eval_tick,0,ctx->now_wall_epoch_min,ctx->tz_offset_min,bc,0);
+            for(i=0;i<6;i++)t.by_class_ms[i]=bc[i];
+            t.work_incl_related_ms=bc[BABB_WORK]+bc[BABB_RELATED];}
         out->dense=1;
         for(i=0;i<6;i++){fmt_min(t.by_class_ms[i],b1,sizeof b1);
             out->dense_rows[i].sym=i; out->dense_rows[i].token=UI_TOKEN_PUNCHED;
@@ -357,4 +499,13 @@ void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
             snprintf(out->hint,sizeof out->hint,"held separate");
         else if(out->has_list)
             snprintf(out->hint,sizeof out->hint,"Rh fix both back");}}
+    /* Token-row geometry: label at x22, right text (status else
+     * breadcrumb) right-aligned x124, font1 = 6px/char. If they
+     * would meet, the label yields -- token shape still carries
+     * provenance (RUNRUN overlap, owner 2026-12-29). */
+    {const char*right=out->status[0]?out->status:out->path;
+     if(out->token_label[0]&&right[0]&&
+        22+6*(int)strlen(out->token_label)>
+        124-6*(int)strlen(right))
+        out->token_label[0]=0;}
 }

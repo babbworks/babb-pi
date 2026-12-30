@@ -125,6 +125,31 @@ int babb_correct_assoc(babb_core *c, uint32_t cite_seq, const char *assoc,
 /* Reflect disposition pronouncement (D-26): reported, cites pause mark. */
 int babb_disposition(babb_core *c, uint32_t instance, uint64_t effective_tick,
                      uint64_t commit);
+/* Reported/planned span entry (D-16/D-28): ONE atomic BEGIN mark
+ * carrying stratum (REPORTED hollow / PROJECTED dashed), claimed
+ * wall start (epoch min UTC + tz), provided_min = duration, assoc
+ * code. tick_occ is the monotonic entry tick (ordering/commit
+ * evidence); claimed time lives in wall fields, never invented
+ * from ticks. Reported spans count in folds (make up a missed
+ * punch, labelled); planned spans never count and never run.
+ * Returns instance id, 0 on refusal. */
+/* Session marks (phase SESSION): provided_min codes the act --
+ * 0 genesis (human-confirmed birth of the log), 1 day closed,
+ * 2 day reopened (reported), 3 archive summary checkpoint.
+ * Genesis is written once, only on an empty log, only by the
+ * ceremony gesture; it grants nothing by itself. */
+#define BABB_SESSION_GENESIS 0
+#define BABB_SESSION_CLOSE 1
+#define BABB_SESSION_REOPEN 2
+#define BABB_SESSION_ARCHIVE 3
+int babb_session_mark(babb_core *c, uint16_t act, babb_stratum stratum,
+                      uint64_t occ, uint64_t commit);
+int babb_genesis(babb_core *c, uint64_t occ, uint64_t commit);
+uint32_t babb_entry_span(babb_core *c, babb_stratum stratum,
+                         babb_class cls, const char *assoc,
+                         uint32_t wall_epoch_min, int tz_offset_min,
+                         uint16_t duration_min,
+                         uint64_t occ, uint64_t commit);
 
 /* Folds: declared methods over marks. Durations from occurrence ticks. */
 typedef struct {

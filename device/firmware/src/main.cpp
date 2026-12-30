@@ -12,6 +12,8 @@ extern "C" {
 #include "../../port/grid.h"
 #include "../../port/ui.h"
 #include "../../port/flash_journal.h"
+#include "../../port/font_smooth.h"
+#include "../../port/bonjour.h"
 }
 #include "storage_flash.h"
 static TFT_eSPI tft;
@@ -47,8 +49,7 @@ static const uint8_t b_mark[]={0x60,0x60,0x60,0x60,0x7c,0x66,0x66,0x7c,
   0x66,0x66,0x66,0x7c,0x60,0x60,0x00,0x00}; /* 8x16 'b' stem+bowl */
 /* True-scale drawing (lab): header state+bare time / rule / token
  * row / one big / <=3 rows / rule / hint. Dense rows: smooth font
- * when a VLW is loaded (owed), else bitmap font1 fallback stated
- * here - density reduced, meaning unchanged. */
+ * via font_smooth.h anti-aliased glyphs. */
 static void draw_bmp9(const uint16_t*b,int x,int y,uint16_t col){
     for(int j=0;j<9;j++)for(int i=0;i<9;i++)
         if(b[j]&(1<<(8-i)))tft.fillRect(x+i,y+j,1,1,col);}
@@ -57,6 +58,29 @@ static void draw_token(ui_token t,int x,int y,uint16_t col){
     else if(t==UI_TOKEN_REPORTED)tft.drawCircle(x,y,4,col);
     else if(t==UI_TOKEN_PLANNED){for(int a=0;a<8;a+=2)
         tft.drawPixel(x+(a<4?4-a:a-4),y+(a%4<2?-4:4),col);}}
+/* Smooth anti-aliased dense text (font_smooth.h): 4-bit alpha
+ * blended over background. Dense rows only; punch faces keep
+ * large bitmap type. */
+static uint16_t blend565(uint16_t fg,uint16_t bg,unsigned a){ /* a 0..15 */
+    unsigned fr=(fg>>11)&31,fgc=(fg>>5)&63,fb=fg&31;
+    unsigned br=(bg>>11)&31,bgc=(bg>>5)&63,bb=bg&31;
+    return (uint16_t)(((br+(fr-br)*a/15)<<11)|
+                      ((bgc+(fgc-bgc)*a/15)<<5)|(bb+(fb-bb)*a/15));}
+static int smooth_width(const char*s){int w=0;
+    for(;*s;s++){unsigned c=(unsigned char)*s;
+        if(c<32||c>126)c='?';
+        w+=SMOOTH_GLYPHS[c-32].adv;} return w;}
+static void draw_smooth(const char*s,int x,int y,uint16_t col){
+    for(;*s;s++){unsigned c=(unsigned char)*s;
+        if(c<32||c>126)c='?';
+        const smooth_glyph*g=&SMOOTH_GLYPHS[c-32];
+        for(int j=0;j<g->h;j++)for(int i=0;i<g->w;i++){
+            unsigned idx=(unsigned)(j*g->w+i);
+            uint8_t byte=SMOOTH_DATA[g->off+idx/2];
+            unsigned a=idx%2?byte&15:byte>>4;
+            if(a)tft.drawPixel(x+g->x0+i,y+g->y0+j,
+                               blend565(col,UI_COL_BG,a));}
+        x+=g->adv;}}
 static void draw(){
     static ui_context ctx; static char date_buf[24],time_buf[16]; date_buf[0]=time_buf[0]=0;
     int log_full=journal_ok&&bjf_free(&journal)<200;
@@ -74,7 +98,10 @@ static void draw(){
          app.mode==APP_TOTALS||app.mode==APP_NEARBY||
          app.mode==APP_HELD_OFFER||app.mode==APP_REST_SPAN||
          app.mode==APP_DAY||app.mode==APP_HELP||
-         app.mode==APP_HISTORY||app.mode==APP_CORRECT)?&app.list:0,&m);
+         app.mode==APP_HISTORY||app.mode==APP_CORRECT||
+         app.mode==APP_ADD_KIND||app.mode==APP_ADD_CODE||
+         app.mode==APP_ADD_DAY||app.mode==APP_ADD_HOUR||
+         app.mode==APP_ADD_MIN||app.mode==APP_ADD_LEN)?&app.list:0,&m);
     /* Colour roles: PRIMARY data, MUTED labels/hint, accent
      * state/token/icon/cursor, RULE hairlines (ui.h). */
     tft.fillScreen(UI_COL_BG);
@@ -121,11 +148,10 @@ static void draw(){
             if(m.dense_rows[i].sym>=0)
                 draw_bmp9(UI_SYM_BITMAPS[m.dense_rows[i].sym],6,ry,
                           UI_SYM_COLORS[m.dense_rows[i].sym]);
-            tft.setTextDatum(TL_DATUM);
-            tft.setTextColor(UI_COL_PRIMARY,UI_COL_BG);
-            tft.drawString(m.dense_rows[i].label,22,ry,1);
-            tft.setTextDatum(TR_DATUM);
-            tft.drawString(m.dense_rows[i].value,124,ry,1);}
+            draw_smooth(m.dense_rows[i].label,22,ry+1,UI_COL_PRIMARY);
+            draw_smooth(m.dense_rows[i].value,
+                        124-smooth_width(m.dense_rows[i].value),ry+1,
+                        UI_COL_PRIMARY);}
         if(m.n_rows){int ry=UI_DENSE_Y+6*UI_DENSE_PITCH+4;
             tft.drawFastHLine(4,ry-3,120,UI_COL_RULE);
             tft.setTextDatum(TL_DATUM);tft.setTextColor(UI_COL_MUTED,UI_COL_BG);
@@ -160,6 +186,12 @@ void setup(){
     }
     app_init(&app,&core); app.journal_ok=journal_ok;
     app_restore_state(&app); gesture_init(&gc);
+    app_boot(&app,0,0); /* genesis/power-back/legend selection */
+#ifdef BABB_BLE
+    /* BLE radio driver owed: advertise bonjour_encode payload,
+     * scan -> bonjour_seen, GATT ask -> bonjour_incoming_ask.
+     * Default build has NO radio; NEARBY honestly hears none. */
+#endif
     app.mode=APP_START; /* b mark, both-hold past it */
     print_status();
     draw();
@@ -197,6 +229,7 @@ void loop(){
             /* Streamed from flash, line by line: no RAM ceiling. */
             int n=bjf_export_jsonl(&journal,serial_writer,0);
             Serial.printf("EXPORT-END bytes=%d\n",n);
+            if(n>0){app_export_done(&app);draw();}
         } else if(line.startsWith("STATUS")){
             print_status();
         } else if(line.startsWith("FORMAT-JOURNAL CONFIRM")){

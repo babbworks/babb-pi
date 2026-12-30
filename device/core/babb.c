@@ -225,6 +225,38 @@ int babb_disposition(babb_core *c, uint32_t inst, uint64_t eff, uint64_t commit)
     if (babb_submit(c, LANE_DISPOSITION, &m)) return -1;
     babb_pump(c, commit); return 0;
 }
+uint32_t babb_entry_span(babb_core *c, babb_stratum stratum,
+                         babb_class cls, const char *assoc,
+                         uint32_t wall_epoch_min, int tz_offset_min,
+                         uint16_t duration_min,
+                         uint64_t occ, uint64_t commit) {
+    babb_mark m = mk(cls, BABB_BEGIN, occ); size_t from = c->n_marks;
+    if (stratum == BABB_ENACTED || !duration_min) return 0;
+    m.stratum = (uint8_t)stratum;
+    m.instance = c->next_instance++;
+    m.provided_min = duration_min;
+    m.wall_epoch_min = wall_epoch_min;
+    m.tz_offset_min = (int16_t)tz_offset_min;
+    if (assoc) strncpy(m.assoc, assoc, sizeof m.assoc - 1);
+    if (babb_submit(c, stratum == BABB_REPORTED ? LANE_DISPOSITION
+                                                : LANE_ASSEMBLY, &m))
+        return 0;
+    babb_pump(c, commit);
+    return mark_present(c, from, BABB_BEGIN, m.instance, occ)
+               ? m.instance : 0;
+}
+int babb_session_mark(babb_core *c, uint16_t act, babb_stratum stratum,
+                      uint64_t occ, uint64_t commit) {
+    babb_mark m = mk(BABB_WORK, BABB_SESSION, occ);
+    m.provided_min = act; m.stratum = (uint8_t)stratum;
+    if (babb_submit(c, LANE_DISPOSITION, &m)) return -1;
+    babb_pump(c, commit); return 0;
+}
+int babb_genesis(babb_core *c, uint64_t occ, uint64_t commit) {
+    if (c->n_marks) return -1; /* birth once, empty log only */
+    return babb_session_mark(c, BABB_SESSION_GENESIS, BABB_ENACTED,
+                             occ, commit);
+}
 int babb_is_today(const babb_core *c, int minute_of_day, int day_offset) {
     (void)c; (void)minute_of_day;
     return day_offset == 0; /* declared boundary shifts offset upstream */
@@ -254,6 +286,12 @@ void babb_fold(const babb_core *c, uint64_t eval, babb_totals *out) {
             t->seg_start = m->tick_occ; t->seg_boot = m->boot_id;
             t->first_begin = m->tick_occ;
             t->provided_min = m->provided_min; t->sanctioned = m->sanctioned;
+            if (m->stratum == BABB_REPORTED && m->provided_min) {
+                /* Entry span (D-16): claimed duration counts,
+                 * labelled reported; never an open instance. */
+                t->accum = (uint64_t)m->provided_min * 60000u;
+                t->state = 2; t->last_end = m->tick_occ;
+            }
         } else if (t && m->phase == BABB_SUSPEND && t->state == 0) {
             t->accum += seg_span(t, m); t->state = 1;
         } else if (t && m->phase == BABB_RESUME &&

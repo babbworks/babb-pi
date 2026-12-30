@@ -12,6 +12,7 @@ extern "C" {
 #include "gesture.h"
 #include "grid.h"
 #include "ui.h"
+#include "bonjour.h"
 typedef enum { APP_NORMAL=0, APP_REST_SELECT, APP_HOME, APP_LOCKED,
  APP_CODE_LIST, APP_GRID=APP_CODE_LIST, APP_MENU, APP_TOTALS,
  APP_SLEEP, APP_DAY_CLOSE, APP_NEARBY, APP_START, APP_FACE,
@@ -22,7 +23,15 @@ typedef enum { APP_NORMAL=0, APP_REST_SELECT, APP_HOME, APP_LOCKED,
  APP_HISTORY,    /* TODAY instance list */
  APP_CORRECT,    /* code list correcting a cited punch */
  APP_DAY,        /* DAY layer: close/reopen/clock */
- APP_HELP } app_mode; /* HELP layer: legend/gestures/codes */
+ APP_HELP,       /* HELP layer: legend/gestures/codes */
+ /* Entry depth: ADD REPORTED (hollow, D-16) / ADD PLANNED
+  * (dashed, future) kind->code->day->hour->min->length->save */
+ APP_ADD_KIND, APP_ADD_CODE, APP_ADD_DAY, APP_ADD_HOUR,
+ APP_ADD_MIN, APP_ADD_LEN, APP_ADD_CONFIRM,
+ APP_NEW_CODE,   /* digit/letter wheel */
+ APP_GENESIS,    /* birth ceremony, empty log only */
+ APP_WAKE,       /* wake transient face */
+ APP_EXPORT } app_mode; /* export/archive lifecycle */
 /* Navigation law (docs/11): both-single opens MENU from the
  * punch layer (NORMAL/LAP/TAG_WAIT) and steps BACK one layer
  * everywhere else; L-hold is back in lists/faces too. Every
@@ -51,6 +60,16 @@ typedef struct {
      * wall_epoch_min 0 = never anchored. Estimate is only valid
      * in anchor_boot: monotonic ticks do not cross boots, and
      * dead time is never invented. */
+    /* Entry-in-progress (reported/planned) */
+    int add_reported, add_cls, add_day_off, add_hour, add_min;
+    uint16_t add_dur_min; char add_code[8];
+    char add_when[20], add_len[12], add_note[20];
+    /* Digit wheel */
+    char wheel_code[8]; unsigned wheel_pos, wheel_idx;
+    app_mode wheel_return; uint64_t wake_until;
+    /* Boot/launch + lifecycle */
+    ui_face boot_face; int export_done, archived, clock_requested;
+    bonjour bj;
     uint32_t wall_epoch_min;
     int16_t tz_offset_min;
     uint64_t anchor_tick;   /* monotonic tick of anchor occurrence */
@@ -63,6 +82,12 @@ void app_init(babb_app *a, babb_core *core);
  * resuming it is an explicit punch and the dead span is not
  * invented. */
 void app_restore_state(babb_app *a);
+/* Boot face selection after replay: genesis (empty log),
+ * power-back (interrupted held), archived/updated flags set by
+ * firmware, else legend first-use. Called by firmware setup. */
+void app_boot(babb_app *a,int archived,int updated);
+/* Serial EXPORT completed: lifecycle face + archive unlocked. */
+void app_export_done(babb_app *a);
 void app_set_codes(babb_app *a, const char *const *codes, unsigned n);
 /* Handle committed gesture; occurrence tick is boundary (D-32). */
 void app_gesture(babb_app *a, const gesture *g);

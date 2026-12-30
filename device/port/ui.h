@@ -30,7 +30,11 @@ typedef enum {
  UI_FACE_NEARBY_GRANTED, UI_FACE_CLOSE_DAY, UI_FACE_DAY_CLOSED,
  UI_FACE_REOPEN_DAY, UI_FACE_CLOCK_SET, UI_FACE_NO_LOG,
  UI_FACE_LOG_FULL, UI_FACE_LEGEND, UI_FACE_GESTURES,
- UI_FACE_COUNT=47
+ UI_FACE_ADD_ENTRY, /* reported hollow / planned dashed entry */
+ UI_FACE_NEW_CODE,  /* digit/letter wheel */
+ UI_FACE_GENESIS,   /* human-confirmation birth ceremony */
+ UI_FACE_EXPORT,    /* export/archive lifecycle */
+ UI_FACE_COUNT=51
 } ui_face;
 /* ui_icon is an index into UI_ICON_BITMAPS (icons.h). */
 typedef ui_icon_id ui_icon;
@@ -92,6 +96,16 @@ typedef struct {
     uint64_t tag_wait_left_ms;
     int totals_window;      /* 0 today 1 week 2 month 3 all */
     const char *path;       /* visible back path HOME>MENU */
+    /* Entry flow (ADD REPORTED/PLANNED): step + summary words */
+    int entry_reported;     /* 1 reported hollow, 0 planned dashed */
+    const char *entry_step; /* KIND/CODE/DAY/HOUR/MIN/LENGTH/SAVE */
+    const char *entry_when; /* "TODAY 09:00" claimed start */
+    const char *entry_len;  /* "60 MIN" */
+    const char *entry_note; /* CLOCK NOT SET / IN FUTURE / IN PAST */
+    const char *wheel_code; /* code built so far, "" = none */
+    char wheel_char;        /* current wheel character */
+    uint32_t now_wall_epoch_min; /* 0 = unanchored; window totals */
+    int tz_offset_min;
 } ui_context;
 /* True-scale budget (lab): header state<=7 + bare time / rule /
  * one big / <=3 label-value rows / rule / hint<=20. Dense faces
@@ -119,7 +133,7 @@ typedef struct {
     ui_list list; int has_list;
     int bonjour_stub;       /* nearby faces: view-only, no radio yet */
 } ui_model;
-/* Build any of the 47 faces. list may be NULL (built-in items). */
+/* Build any of the 51 faces. list may be NULL (built-in items). */
 void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
               const ui_list*list,ui_model*out);
 const char *ui_face_name(ui_face f);
@@ -139,6 +153,13 @@ unsigned ui_totals_combo(const babb_core*c,uint64_t eval,
 unsigned ui_code_list(const babb_core*c,const char*const*codes,
                       unsigned n_codes,char items[][UI_ITEM_LEN],
                       unsigned max);
+/* Wall-window totals: spans placed by claimed/anchored wall
+ * start; window 0 today 1 week(Mon) 2 month 3 all. Unplaced
+ * spans count only in ALL and are reported via *unplaced_ms. */
+void ui_totals_window(const babb_core*c,uint64_t eval,int window,
+                      uint32_t now_wall_epoch_min,int tz_offset_min,
+                      uint64_t by_class_ms[BABB_CLASS_COUNT],
+                      uint64_t *unplaced_ms);
 void ui_fmt_dur(uint64_t ms,char*buf,unsigned cap); /* H:MM:SS */
 #ifdef __cplusplus
 }
