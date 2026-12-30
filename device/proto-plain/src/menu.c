@@ -24,6 +24,7 @@ int menu_press(menu *m, plain_event ev, int rows) {
         else if (m->item == I_LIST) { m->v = V_LIST; m->cursor = 0; m->filter = F_DONE; }
         else if (m->item == I_LOG) { m->v = V_LOG; m->page = 0; }
         else if (m->item == I_LOCK) { menu_home(m); return 1; }
+        else if (m->item == I_FACE) { menu_home(m); return 2; }
         else menu_home(m);
         break;
     case V_TODAY:
@@ -36,7 +37,7 @@ int menu_press(menu *m, plain_event ev, int rows) {
         else m->v = V_RECORD;
         break;
     case V_RECORD:
-        if (ev == EV_A) m->v = V_LIST;
+        if (ev == EV_A) m->v = V_FIX; /* the flow itself is fix.c's */
         else { m->cursor = m->cursor % rows + 1; }
         break;
     case V_LOG:

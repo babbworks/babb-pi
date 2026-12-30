@@ -9,8 +9,19 @@ that cites it. Every stretch has its own key. The list is headed by two dots:
 finished, or open.
 
 Menu: hold both on the dots. NEXT turns TODAY, LIST, LOG, LOCK, BACK; A takes it.
-In the list, the filter at the top is the first row: open it to step all, done, open.
+In the list, the two dots at the top are the first row: open it to switch finished and open.
 Holding one button steps back; holding both goes to the dots. The menu only reads.
+
+Correcting: open a record, `FIX`, take START, END or KIND, step the new value, then
+WAS and NOW are shown; only `SAVE` writes. Holding one button goes back a step. A
+correction is a reported statement and an enacted entry citing it; the latest one
+counts and nothing is edited. A time cannot cross a pause, a neighbouring record or
+the present. Pauses themselves and removing a record are not covered.
+
+After 2 hours with nothing written on a stretch the screen lights and asks `STILL
+IN?`. YES writes a sample that moves no time; NO opens "out, but earlier"; a hold
+waves it away for 10 minutes. It never punches out by itself. Serial `S<n>`
+shortens the 2 hours until restart; `o<n>` and `q<n>` draw screens without writing.
 
 First start: `START`, pick a name (B next, hold B next row, A pick, hold A delete,
 both or the tick when done), then hold both to sign. Each shape appears once its
@@ -20,15 +31,29 @@ Signing plays 16 frames (about 15 s; any press skips the pictures, never the
 writing): 1-11 are STREAM unfolding to 128 positions and write nothing; 12-16
 follow the entries. A restart plays four of them. Serial `f<n>` shows frame n.
 
-| State | A (left) | B (right) |
-|---|---|---|
-| OUT | punch in with the kind shown | cycle WORK, TEACH, LEARN (the tab shows which) |
-| IN | pause | punch out |
-| PAUSED | resume | punch out |
+Tap does the act; holding the same button does it qualified (when, how long, what
+kind); both buttons step out. `src/map.c` holds the map.
 
-Hold A (0.8 s): say the start was earlier. Hold B: say the end was earlier. Then A takes
-the minutes shown, B steps them, a hold or 10 s cancels. Told ends draw as a ring with a core.
-Times need the clock: `python3 tool/set_clock.py`. Without it they read `--:--`.
+| State | A tap | A hold | B tap | B hold |
+|---|---|---|---|---|
+| OUT | punch in | in, but earlier | next kind | every kind |
+| IN | pause | BREAK, HOW LONG, EARLIER | punch out | out, but earlier |
+| PAUSED | resume | BREAK, TO other kinds, HOW LONG | punch out | AT PAUSE, or earlier |
+
+In a list, B moves and A takes; on a value, B steps and A writes; a hold goes back,
+and 15 s unused closes it. A hold with nothing to offer says `NOTHING YET`. `TO
+TEACH` ends this stretch at the pause and starts the other now. `BREAK` is a claim
+on the pause, shown green, counted apart from worked time. A stated length drains
+the right ring. Told ends draw as a ring with a core. Times need the clock:
+`python3 tool/set_clock.py`. Without it they read `--:--`.
+
+The main screen is a clock: hours in the left circle, minutes in the right, the
+fill showing the record (kind by colour, a small dot under the digits for a told
+start). The right band fills over each minute; when paused the rest ring takes its
+place. `FACE` in the menu holds two lists, `LOOK` and `PULSE`; the choice is kept across
+restarts (a device setting, not a log entry). See
+`../../docs/proposals/face-options.md`.
+For testing the screen does not sleep or lock (`SCREEN_STAYS_ON`).
 
 Choices made for the trial, not decided: screen off after 15 s; a press on a dark
 screen still records; hold after 60 s quiet while out; both buttons held 1 s opens the hold,
@@ -39,6 +64,12 @@ The pause bars sit in the right dot, the kind wedge in the left.
     cc -Wall -Wextra -Isrc test/test_plain.c src/plain.c -o /tmp/t && /tmp/t
     cc -std=c99 -Wall -Wextra -Isrc -I../core -I../port test/test_logbook.c src/logbook.c \
         src/plain.c src/name.c ../core/babb.c ../port/journal.c -o /tmp/tl && /tmp/tl
+    cc -std=c99 -Wall -Wextra -Isrc -I../core -I../port test/test_fix.c src/fix.c src/records.c \
+        src/logbook.c src/plain.c ../core/babb.c ../port/journal.c -o /tmp/tf && /tmp/tf
+    cc -std=c99 -Wall -Wextra -Isrc -I../core -I../port test/test_watch.c src/watch.c src/records.c \
+        src/logbook.c src/plain.c ../core/babb.c ../port/journal.c -o /tmp/tw && /tmp/tw
+    cc -std=c99 -Wall -Wextra -Isrc -I../core -I../port test/test_map.c src/map.c src/watch.c \
+        src/records.c src/logbook.c src/plain.c ../core/babb.c ../port/journal.c -o /tmp/tm && /tmp/tm
     BABB_VENDOR=~/vendor/vendor-lilygo-t-qt pio run -t upload
 
 Serial (115200): `a` `b` `h` press A, B, hold both; `A` `B` hold one; `T<local seconds>` sets the clock; `m` lists marks; `p` dumps the screen.

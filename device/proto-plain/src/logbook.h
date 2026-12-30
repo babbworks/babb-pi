@@ -26,6 +26,14 @@ extern const int LB_OPENING_N;
  * the term id and assoc its value. */
 #define LB_SESSION_TERM 6
 
+/* FACET entries that move no time: a sample that someone is still at work, and
+ * a stated rest length. */
+#define LB_STILL "STILL"
+#define LB_REST "REST"
+#define LB_BREAK "BREAK" /* this pause is claimed as a break */
+/* A statement that the stretch ended when it was paused. */
+#define LB_AT_PAUSE "ATP"
+
 typedef enum { LB_EMPTY, LB_OPENING_NOW, LB_READY } lb_stage;
 
 typedef struct {
@@ -47,7 +55,9 @@ const char *lb_owner(const logbook *l);
 int lb_genesis(logbook *l, const char *owner, uint64_t now);
 int lb_next_group(const logbook *l);
 int lb_open_next(logbook *l, uint64_t now);
-int lb_anchor(logbook *l, uint32_t utc_min, int tz_min, uint64_t now);
+/* The anchor keeps the true click; into_ms says how far into that minute the
+ * wall clock was, so times read back to the second. */
+int lb_anchor(logbook *l, uint32_t utc_min, int tz_min, uint64_t now, uint32_t into_ms);
 
 /* 1 written, 0 nothing to write, -1 the sequencer refused (state unchanged). */
 int lb_press(logbook *l, plain_event ev, uint64_t now);
@@ -59,6 +69,15 @@ int lb_tell(logbook *l, plain_end end, int minutes, uint64_t now);
 int lb_read(const logbook *l, const babb_mark *m, int64_t *t, int *told);
 /* The statement a mark confirms, or NULL. */
 const babb_mark *lb_report_of(const logbook *l, const babb_mark *m);
+
+/* The latest confirmed correction of a stretch's 'S'tart, 'E'nd or 'K'ind: the
+ * confirming mark, or NULL. */
+const babb_mark *lb_fix_of(const logbook *l, uint32_t key, char field);
+/* A stretch's kind, from its begin mark or a later correction. */
+plain_kind lb_kind(const logbook *l, const babb_mark *begin);
+uint8_t lb_class_of(plain_kind k);
+/* The one door to the sequencer. */
+int lb_put(logbook *l, babb_lane lane, const babb_mark *m, uint64_t now);
 
 /* A time from an earlier boot with no clock: ordered, but not placeable. */
 #define LB_UNKNOWN(t) ((t) < INT64_MIN / 8)

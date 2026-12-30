@@ -3,8 +3,8 @@
 #define MENU_H
 #include "plain.h"
 
-typedef enum { V_HOME, V_RING, V_TODAY, V_LIST, V_RECORD, V_LOG } view;
-typedef enum { I_TODAY, I_LIST, I_LOG, I_LOCK, I_BACK, I_COUNT } item;
+typedef enum { V_HOME, V_RING, V_TODAY, V_LIST, V_RECORD, V_LOG, V_FIX } view;
+typedef enum { I_TODAY, I_LIST, I_LOG, I_LOCK, I_FACE, I_BACK, I_COUNT } item;
 typedef enum { F_DONE, F_OPEN, F_COUNT } filter; /* two dots, never "all" */
 
 #define LIST_ROWS 3
@@ -17,7 +17,8 @@ typedef struct {
     int page;
 } menu;
 
-/* rows = records passing the filter. Returns 1 if the screen should lock. */
+/* rows = records passing the filter. Returns 1 to lock the screen, 2 to open the
+ * face choices. */
 int menu_press(menu *m, plain_event ev, int rows);
 void menu_home(menu *m);
 #endif

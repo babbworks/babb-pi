@@ -18,6 +18,7 @@ int main(void) {
     menu_press(&m, EV_B, 2); menu_press(&m, EV_A, 2); assert(m.v == V_RECORD && m.cursor == 1);
     menu_press(&m, EV_B, 2); assert(m.cursor == 2);
     menu_press(&m, EV_B, 2); assert(m.cursor == 1);
+    menu_press(&m, EV_A, 2); assert(m.v == V_FIX); m.v = V_RECORD; /* fix leaves to here */
     menu_press(&m, EV_HOLD_A, 2); assert(m.v == V_LIST);
     menu_press(&m, EV_B, 2); menu_press(&m, EV_B, 2); assert(m.cursor == 0); /* wraps */
     menu_press(&m, EV_HOLD_B, 2); assert(m.v == V_RING);
@@ -32,7 +33,7 @@ int main(void) {
     while (lb_open_next(&l, 0) > 0) {}
     lb_totals t;
     assert(!lb_today(&l, &t, 0));                           /* no clock yet */
-    assert(!lb_anchor(&l, 1440 * 100 + 600, 0, 0));         /* 10:00 */
+    assert(!lb_anchor(&l, 1440 * 100 + 600, 0, 0, 0));         /* 10:00 */
     assert(lb_press(&l, EV_A, 10 * MIN) == 1);              /* in 10:10 */
     assert(lb_press(&l, EV_A, 30 * MIN) == 1);              /* pause, 20 worked */
     assert(lb_press(&l, EV_A, 40 * MIN) == 1);              /* resume */
@@ -47,7 +48,7 @@ int main(void) {
     assert(lb_today(&l, &t, 70 * MIN) && t.ms[K_WORK] == 35 * MIN);
     assert(t.ms[K_TEACH] == 10 * MIN && t.told_ms == 35 * MIN && !t.unplaced);
     /* only what falls after midnight counts */
-    assert(!lb_anchor(&l, 1440 * 101 + 5, 0, 70 * MIN));    /* now 00:05 */
+    assert(!lb_anchor(&l, 1440 * 101 + 5, 0, 70 * MIN, 0));    /* now 00:05 */
     assert(lb_today(&l, &t, 70 * MIN) && t.ms[K_WORK] == 0 && t.ms[K_TEACH] == 5 * MIN);
     /* overlap: a second stretch while the first sits paused */
     static logbook o;

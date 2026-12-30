@@ -1,6 +1,7 @@
 /* Prototype: the plain screens over the real log, on the T-QT Pro. Buttons left
  * GPIO0, right GPIO47; backlight GPIO10, on when LOW (Setup211). */
 #include <Arduino.h>
+#include <Preferences.h>
 #include <TFT_eSPI.h>
 #include <esp_timer.h>
 #include <sys/time.h>
@@ -10,13 +11,20 @@ extern "C" {
 #include "name.h"
 #include "menu.h"
 #include "records.h"
+#include "fix.h"
+#include "watch.h"
+#include "map.h"
 }
 
+/* For testing: the screen does not sleep or lock itself. */
+#define SCREEN_STAYS_ON 1
 #define DARK_MS 15000u
 #define OPENING_DARK_MS 60000u
 #define HOLD_MS 60000u
 #define DONE_MS 3000u /* how long the full pair shows after punching out */
-#define STEP_MS 10000u /* the minutes screen gives up after this long */
+#define FIX_MS 60000u /* longer to read a correction before it is saved */
+#define ASK_MS 60000u /* a question stays lit this long, then waits in the dark */
+#define SNOOZE_MS 600000u /* before asking again after it was waved away */
 #define STAGE_MS 900u  /* each frame of the creation stays this long */
 #define DOT_Y 24
 
@@ -29,16 +37,39 @@ static name_entry nm;
 static enum { M_INTRO, M_NAME, M_TERMS, M_SIGN, M_LOG } mode;
 static int page; /* which of in, is, may, to is being read */
 static menu mn;
+static fixing fx;
+static map_sheet sheet;  /* what a hold has opened */
+/* How a second shows. BEAT and NONE redraw twice a second; the rest move
+ * smoothly and redraw twenty times a second. */
+enum { P_BEAT, P_SWELL, P_BAND, P_COLON, P_TIP, P_DOT, P_OFF, P_COUNT };
+static const char *const PULSE_NAME[] = {"ICON BEAT", "ICON SWELL", "RING", "COLON",
+                                         "TIP", "DOT", "NONE"};
+static int pulse = P_BEAT;
+/* How the face carries the kind and the band. */
+enum { L_EDGE, L_EDGES, L_DIGITS, L_SKY24, L_SKY12, L_SOLID, L_COUNT };
+static const char *const LOOK_NAME[] = {"LEFT EDGE", "BOTH EDGES", "DIGITS", "SKY 24", "SKY 12", "SOLID"};
+/* The FACE menu: which list is open (0 none), and the row under the cursor. */
+enum { PICK_NONE, PICK_ROOT, PICK_LOOK, PICK_PULSE };
+static int picking, pick_at;
+static uint32_t frames; /* moving-face redraws since power-up, for bench work */
+static int look;
+static uint32_t preview_until; /* a serial preview holds the screen this long */
+static int fix_from_home; /* FIX was reached from a hold: leave to the dots */
+static int asking;       /* "still in?" is up */
+static int still_min = 120; /* serial S<n> changes it until restart */
+static uint64_t snooze_until;
+static int64_t rang_for = -1; /* the pause whose rest end has been shown */
+static int show_rest, show_break; /* serial: to draw a rest without writing it */
+static const char *note_word = "NOT SAVED"; /* shown while failed_at */
 static lb_record recs[LB_MAX_RECORDS];
 static uint32_t last_input, done_at, failed_at;
 /* The zone travels with the device clock: both survive a reset, not power loss. */
 #define ZONE_SET 0x7a6f6e65u
 RTC_NOINIT_ATTR static uint32_t zone_set;
 RTC_NOINIT_ATTR static int zone_min;
-static int lit = 1, telling = -1, step_at;
-static const int STEPS[] = {1, 2, 5, 10, 15, 30, 45, 60, 90, 120};
-#define NSTEPS (int)(sizeof STEPS / sizeof STEPS[0])
-static const uint16_t BLUE_ = 0x445F, PURPLE_ = 0xBB3F, TAB_ = 0x39E7;
+static int lit = 1;
+static const uint16_t BLUE_ = 0x445F, PURPLE_ = 0xBB3F, TAB_ = 0x39E7, GREEN_ = 0x564F;
+static const uint16_t AMBER_ = 0xFD20; /* rest counting down; blue is LEARN */
 static const char *const KIND_TAB[] = {"WORK", "TEACH", "LEARN"};
 
 static uint64_t uptime_ms() { return esp_timer_get_time() / 1000; }
@@ -73,7 +104,8 @@ static const uint8_t FONT[][7] = {
     {14,17,19,21,25,17,14}, {4,12,4,4,4,4,14},      {14,17,1,6,8,16,31},
     {30,1,1,14,1,1,30},     {2,6,10,18,31,2,2},     {31,16,30,1,1,17,14},
     {6,8,16,30,17,17,14},   {31,1,2,4,8,8,8},       {14,17,17,14,17,17,14},
-    {14,17,17,15,1,2,12},   {0,4,4,0,4,4,0},        {0,0,0,14,0,0,0}};
+    {14,17,17,15,1,2,12},   {0,4,4,0,4,4,0},        {0,0,0,14,0,0,0},
+    {0,4,4,31,4,4,0},        {14,17,1,2,4,0,4}};
 
 static void bits(int x, int y, const uint8_t *rows, int cols, uint16_t c) {
     for (int row = 0; row < 7; row++)
@@ -82,13 +114,27 @@ static void bits(int x, int y, const uint8_t *rows, int cols, uint16_t c) {
 }
 static void letter(int x, int y, char ch, uint16_t c) {
     int at = ch >= 'A' && ch <= 'Z' ? ch - 'A' : ch >= '0' && ch <= '9' ? 26 + ch - '0'
-             : ch == ':' ? 36 : ch == '-' ? 37 : -1;
+             : ch == ':' ? 36 : ch == '-' ? 37 : ch == '+' ? 38 : ch == '?' ? 39 : -1;
     if (at >= 0) bits(x, y, FONT[at], 5, c);
 }
 static void text(int x, int y, const char *t) {
     for (int i = 0; t[i]; i++) letter(x + i * 12, y, t[i], TFT_WHITE);
 }
 static void centred(int y, const char *t) { text(64 - ((int)strlen(t) * 12 - 2) / 2, y, t); }
+/* The top line: letters drawn closer when it would not fit. */
+static void head(const char *t) {
+    int n = (int)strlen(t), pitch = n > 10 ? 11 : 12;
+    for (int i = 0; i < n; i++) letter(64 - (n * pitch - (pitch - 10)) / 2 + i * pitch, 4, t[i], TFT_WHITE);
+}
+/* A title is not a choice: it sits on its own ground, in heavy letters. */
+static const uint16_t TITLE_ = 0x1969;
+static void title(const char *t) {
+    fb.fillRect(0, 0, 128, 20, TITLE_);
+    int x = 64 - ((int)strlen(t) * 12 - 2) / 2;
+    text(x, 3, t);
+    text(x + 1, 3, t);
+}
+static void note(const char *word) { note_word = word; failed_at = millis() | 1; }
 static void tab(const char *word, int right) {
     int w = (int)strlen(word) * 12 - 2 + 8, x = right ? 128 - w : 0;
     fb.fillRect(x, 106, w, 22, TAB_);
@@ -164,11 +210,12 @@ static void play(int n, uint32_t ms) {
 
 /* ---- screens ---- */
 
-static void stamp_at(int x, int y, int64_t ms) {
+static const uint16_t DIM_ = 0x8410; /* the record, and waiting: behind the clock */
+static void stamp_at(int x, int y, int64_t ms, uint16_t ink = TFT_WHITE) {
     int m = lb_clock(&lg, ms);
     char t[6] = "--:--";
     if (m >= 0) snprintf(t, sizeof t, "%02d:%02d", m / 60 % 24, m % 60);
-    text(x, y, t);
+    for (int i = 0; t[i]; i++) letter(x + i * 12, y, t[i], ink);
 }
 static void stamp(int x, int64_t ms) { stamp_at(x, 90, ms); }
 
@@ -177,50 +224,389 @@ static void end_dot(int x, int filled, int told) {
     if (filled && told) disc(x + 19, DOT_Y + 19, 26, TFT_WHITE);
 }
 
-static void wedge(int cx, int cy, plain_kind k, int u) {
+static void wedge(int cx, int cy, plain_kind k, int u, int tint = -1) {
     static const int W[4] = {1, 3, 5, 7}, H[4] = {1, 2, 2, 2};
     int y = cy - 7 * u / 2;
     for (int i = 0; i < 4; i++) {
         int r = k == K_LEARN ? 3 - i : i;
-        fb.fillRect(cx - W[r] * u / 2, y, W[r] * u, H[r] * u, k == K_LEARN ? BLUE_ : PURPLE_);
+        fb.fillRect(cx - W[r] * u / 2, y, W[r] * u, H[r] * u,
+                    tint >= 0 ? (uint16_t)tint : k == K_LEARN ? BLUE_ : PURPLE_);
         y += H[r] * u;
+    }
+}
+
+static int rest_minutes() { return show_rest ? show_rest : watch_rest_minutes(&lg); }
+
+/* The paused ring is the rest: amber is what is left of the stated length. */
+static void rest_ring(float left, uint16_t ink) {
+    for (int y = 0; y < 64; y++)
+        for (int x = 0; x < 64; x++) {
+            float dx = x - 31.5f, dy = y - 31.5f, d = sqrtf(dx * dx + dy * dy);
+            if (d > 32 || d < 25) continue;
+            float turn = atan2f(dx, -dy) / 6.2831853f;
+            if (turn < 0) turn += 1;
+            fb.drawPixel(64 + x, DOT_Y + y, turn >= 1 - left ? ink : TAB_);
+        }
+}
+
+static int on_break() { return show_break || watch_is_break(&lg); }
+
+static void kind_badge(plain_kind k, int moving);
+static void paused_head() {
+    char t[14], v[8];
+    int64_t gone = (int64_t)uptime_ms() - lg.p.pause_ms;
+    int span = rest_minutes();
+    const char *word = on_break() ? "BREAK" : "REST";
+    int over = span && gone >= span * 60000ll;
+    int ringed = span || on_break(); /* the ring's colour says which it is */
+    if (LB_UNKNOWN(lg.p.pause_ms)) return;
+    int sec = gone < 0 ? 0 : (int)(gone / 1000);
+    if (sec < 6000) snprintf(v, sizeof v, "%02d:%02d", sec / 60, sec % 60);
+    else snprintf(v, sizeof v, "%dM", sec / 60);
+    if (over) snprintf(t, sizeof t, "%s OVER", word);
+    else if (ringed) snprintf(t, sizeof t, "%s", v);
+    else snprintf(t, sizeof t, sec < 6000 ? "%s %s" : "%s %s", word, v);
+    if (span) {
+        float left = 1 - (float)gone / (span * 60000.0f);
+        rest_ring(left < 0 ? 0 : left, on_break() ? GREEN_ : AMBER_);
+    } else if (on_break()) rest_ring(1, GREEN_); /* a break shows at a glance */
+    else rest_ring(1, DIM_);                     /* waiting, no length said */
+    if (failed_at || sheet.open) return;
+    head(t);
+    if (ringed && !over && !asking) kind_badge(lg.p.kind, 1);
+}
+
+/* ---- what a hold opens ---- */
+
+static void item_name(char *t, size_t cap, map_item it) {
+    switch (it.op) {
+    case OP_KIND: snprintf(t, cap, "%s", KIND_TAB[it.kind]); break;
+    case OP_RESUME_AS: snprintf(t, cap, "TO %s", KIND_TAB[it.kind]); break;
+    case OP_PAUSE_LONG: case OP_REST_LONG: snprintf(t, cap, "HOW LONG"); break;
+    case OP_PAUSE_BREAK: case OP_BREAK: snprintf(t, cap, "BREAK"); break;
+    case OP_FIX_START: snprintf(t, cap, "FIX START"); break;
+    case OP_TODAY: snprintf(t, cap, "TODAY"); break;
+    case OP_LIST: snprintf(t, cap, "LIST"); break;
+    case OP_LOCK: snprintf(t, cap, "LOCK"); break;
+    default: snprintf(t, cap, "EARLIER"); break;
+    }
+}
+
+/* Acts above the bar, places to go below it; four rows show at a time. */
+static void draw_sheet_list() {
+    title(lg.p.state == ST_OUT ? "KIND" : lg.p.state == ST_IN ? "PAUSE" : "RESUME");
+    int first = sheet.at > 3 ? sheet.at - 3 : 0, y = 22;
+    for (int i = first; i < sheet.n && i < first + 4; i++) {
+        char t[12];
+        if (i == sheet.acts) { fb.fillRect(8, y + 1, 112, 2, TFT_WHITE); y += 4; }
+        if (i == sheet.at) fb.fillRect(0, y, 128, 20, TAB_);
+        item_name(t, sizeof t, sheet.items[i]);
+        centred(y + 3, t);
+        y += 20;
+    }
+    if (first + 4 < sheet.n) fb.fillTriangle(56, 111, 72, 111, 64, 120, TFT_WHITE);
+    tab("OK", 0); tab("NEXT", 1);
+}
+
+static void face_save();
+static void face(int started, int start_told, int ended, int end_told);
+static int pick_count() { return picking == PICK_ROOT ? 2 : picking == PICK_LOOK ? (int)L_COUNT : (int)P_COUNT; }
+
+/* Show the face as it would be, ticking, with the choice named below. */
+static void draw_preview() {
+    int was_look = look, was_pulse = pulse, was_state = lg.p.state;
+    int now = picking == PICK_LOOK ? look : pulse;
+    if (picking == PICK_LOOK) look = pick_at;
+    else pulse = pick_at;
+    lg.p.state = ST_IN;
+    face(1, 0, 0, 0);
+    kind_badge(lg.p.kind, 1);
+    const char *name = picking == PICK_LOOK ? LOOK_NAME[look] : PULSE_NAME[pulse];
+    if (pick_at == now) fb.fillRect(0, 89, 3, 16, TFT_WHITE); /* in use */
+    centred(90, name);
+    lg.p.state = (plain_state)was_state;
+    look = was_look;
+    pulse = was_pulse;
+    tab("OK", 0); tab("NEXT", 1);
+}
+
+static void draw_picker() {
+    static const char *const ROOT[] = {"LOOK", "PULSE"};
+    if (picking != PICK_ROOT) { draw_preview(); return; }
+    title("FACE");
+    for (int i = 0, y = 22; i < 2; i++, y += 20) {
+        if (i == pick_at) fb.fillRect(0, y, 128, 20, TAB_);
+        centred(y + 3, ROOT[i]);
+    }
+    tab("OK", 0); tab("NEXT", 1);
+}
+
+static void pick_press(plain_event ev) {
+    if (ev == EV_B) pick_at = (pick_at + 1) % pick_count();
+    else if (ev == EV_HOLD_A || ev == EV_HOLD_B) { /* back a step */
+        pick_at = picking == PICK_PULSE;
+        picking = picking == PICK_ROOT ? PICK_NONE : PICK_ROOT;
+    } else if (ev != EV_A) picking = PICK_NONE;
+    else if (picking == PICK_ROOT) {
+        picking = pick_at ? PICK_PULSE : PICK_LOOK;
+        pick_at = picking == PICK_LOOK ? look : pulse;
+    } else {
+        if (picking == PICK_LOOK) look = pick_at;
+        else pulse = pick_at;
+        face_save();
+        picking = PICK_NONE;
+    }
+}
+
+/* The value being chosen, said on the top line. */
+static void value_head() {
+    char t[14];
+    int v = sheet.value;
+    switch (sheet.items[sheet.at].op) {
+    case OP_PAUSE_LONG: case OP_REST_LONG: snprintf(t, sizeof t, "REST %d", v); break;
+    case OP_PAUSE_AGO: snprintf(t, sizeof t, "PAUSE -%d", v); break;
+    default:
+        if (v) snprintf(t, sizeof t, "-%d MIN", v); else snprintf(t, sizeof t, "AT PAUSE");
+    }
+    head(t);
+}
+
+/* ---- the clock face: now in the circles, your record in their fill ---- */
+
+static int last_tz();
+
+/* Local wall time from the device clock; 0 if it has not been set. */
+static int wall(int *h, int *m, int *s, float *frac) {
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    if (tv.tv_sec < 1700000000) return 0;
+    long t = (long)tv.tv_sec + (zone_set == ZONE_SET ? zone_min : last_tz()) * 60L;
+    *h = (int)(t / 3600 % 24); *m = (int)(t / 60 % 60); *s = (int)(t % 60);
+    *frac = tv.tv_usec / 1000000.0f;
+    return 1;
+}
+
+static uint16_t shade(uint16_t c, float level) {
+    int r = (int)((c >> 11) * level), g = (int)(((c >> 5) & 63) * level), b = (int)((c & 31) * level);
+    return (uint16_t)(r << 11 | g << 5 | b);
+}
+
+/* The choice of face is a device setting; it is not written to the log. */
+static void face_load() {
+    Preferences prefs;
+    if (!prefs.begin("face", true)) return;
+    look = prefs.getUChar("look", L_EDGE) % L_COUNT;
+    pulse = prefs.getUChar("pulse", P_BEAT) % P_COUNT;
+    prefs.end();
+}
+static void face_save() {
+    Preferences prefs;
+    if (!prefs.begin("face", false)) return;
+    prefs.putUChar("look", (uint8_t)look);
+    prefs.putUChar("pulse", (uint8_t)pulse);
+    prefs.end();
+}
+
+/* Changes whenever the moving face needs drawing again. */
+static uint32_t face_tick() {
+    int shown = picking == PICK_PULSE ? pick_at : pulse;
+    if (shown != P_BEAT && shown != P_OFF) return millis() / 50;
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return (uint32_t)tv.tv_sec * 2 + (tv.tv_usec >= 500000);
+}
+
+/* The right circle's band fills over the minute, a step a second. */
+static void minute_ring(int second, float inner, uint16_t lit_colour) {
+    for (int y = 0; y < 64; y++)
+        for (int x = 0; x < 64; x++) {
+            float dx = x - 31.5f, dy = y - 31.5f, d = sqrtf(dx * dx + dy * dy);
+            if (d > 32 || d < inner) continue;
+            float turn = atan2f(dx, -dy) / 6.2831853f;
+            if (turn < 0) turn += 1;
+            fb.drawPixel(64 + x, DOT_Y + y, turn * 60 < second ? lit_colour : TAB_);
+        }
+}
+
+static void digits(int cx, int n, uint16_t ink) {
+    for (int i = 0; i < 2; i++) {
+        const uint8_t *g = FONT[26 + (i ? n % 10 : n / 10)];
+        for (int row = 0; row < 7; row++)
+            for (int col = 0; col < 5; col++)
+                if (g[row] & (16 >> col)) fb.fillRect(cx - 22 + i * 24 + col * 4, DOT_Y + 18 + row * 4, 4, 4, ink);
+    }
+}
+
+/* ---- the sky band: a SIMULATED day of weather, to judge the look ---- */
+
+enum { SKY_NIGHT, SKY_SUN, SKY_CLOUD, SKY_RAIN };
+static const uint8_t SKY_DAY[24] = {
+    0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 2, 1, 1, 2, 0, 0, 0, 0};
+
+static uint16_t blend(uint16_t a, uint16_t b, float t) {
+    int r = (int)((a >> 11) * (1 - t) + (b >> 11) * t);
+    int g = (int)(((a >> 5) & 63) * (1 - t) + ((b >> 5) & 63) * t);
+    int c = (int)((a & 31) * (1 - t) + (b & 31) * t);
+    return (uint16_t)(r << 11 | g << 5 | c);
+}
+
+/* Colour of the sky at an hour (fractional); rain is hatched. */
+static uint16_t sky(float hour, int x, int y) {
+    static const uint16_t C[4] = {0x2A2F, 0xFEA0, 0x8410, 0x6B6D};
+    int a = (int)hour % 24, b = (a + 1) % 24;
+    float t = hour - (int)hour;
+    if (SKY_DAY[t < 0.5f ? a : b] == SKY_RAIN && ((x + y) % 5) < 2) return BLUE_;
+    return blend(C[SKY_DAY[a]], C[SKY_DAY[b]], t);
+}
+
+/* 24: midnight at the top, the whole day. 12: the next twelve hours on a dial. */
+static void sky_band(int x0, int span, float now, float swell) {
+    for (int y = 0; y < 64; y++)
+        for (int x = 0; x < 64; x++) {
+            float dx = x - 31.5f, dy = y - 31.5f, d = sqrtf(dx * dx + dy * dy);
+            if (d > 32 || d < 26) continue;
+            float turn = atan2f(dx, -dy) / 6.2831853f;
+            if (turn < 0) turn += 1;
+            float hour = turn * span;
+            if (span == 12) hour = fmodf(now + fmodf(hour - now + 24, 12), 24);
+            fb.drawPixel(x0 + x, DOT_Y + y, sky(hour, x, y));
+        }
+    float a = fmodf(now, span) / span * 6.2831853f; /* you are here */
+    int r = 3 + (int)(swell * 1.6f);
+    int cx = x0 + 32 + (int)(29 * sinf(a)), cy = DOT_Y + 32 - (int)(29 * cosf(a));
+    disc(cx - r - 1, cy - r - 1, 2 * r + 3, TFT_BLACK);
+    disc(cx - r, cy - r, 2 * r + 1, TFT_WHITE);
+}
+
+/* One circle of the face: the band and what is inside it are separate, so the
+ * band can carry colour and breathe while the record holds steady. */
+static void face_dot(int x, int filled, int told, uint16_t band, uint16_t fill, float level) {
+    int cx = x + 32, cy = DOT_Y + 32;
+    if (look == L_SOLID) {
+        if (!filled) {
+            disc(x, DOT_Y, 64, shade(band, level));
+            disc(x + 7, DOT_Y + 7, 50, TFT_BLACK);
+            return;
+        }
+        if (level < 1) {
+            disc(x, DOT_Y, 64, shade(fill, level));
+            disc(x + 4, DOT_Y + 4, 56, TFT_BLACK);
+            disc(x + 6, DOT_Y + 6, 52, fill);
+        } else disc(x, DOT_Y, 64, fill);
+    } else {
+        disc(x, DOT_Y, 64, shade(band, level));
+        disc(x + 5, DOT_Y + 5, 54, TFT_BLACK);
+        if (filled) disc(x + 6, DOT_Y + 6, 52, fill);
+    }
+    if (filled && told) disc(cx - 3, cy + 18, 7, TFT_BLACK); /* said, then confirmed */
+}
+
+/* The kind, small at the top left: a white dot for work, else its wedge.
+ * With an ICON pulse it also keeps the seconds. */
+static void kind_badge(plain_kind k, int moving) {
+    float level = 1;
+    int h, m, s;
+    float frac = 0;
+    if (moving && wall(&h, &m, &s, &frac)) {
+        if (pulse == P_BEAT) level = frac < 0.5f ? 1 : 0.35f;
+        if (pulse == P_SWELL) level = 1 - 0.65f * (0.5f - 0.5f * cosf(frac * 6.2831853f));
+    }
+    if (k == K_WORK) disc(2, 5, 13, shade(TFT_WHITE, level));
+    else wedge(8, 11, k, 2, shade(k == K_TEACH ? PURPLE_ : BLUE_, level));
+}
+
+static void face(int started, int start_told, int ended, int end_told) {
+    int h = 0, m = 0, s = 0;
+    float frac = 0;
+    int known = wall(&h, &m, &s, &frac);
+    plain &p = lg.p;
+    uint16_t ink = p.kind == K_TEACH ? PURPLE_ : p.kind == K_LEARN ? BLUE_ : TFT_WHITE;
+    float swell = 0.5f - 0.5f * cosf(frac * 6.2831853f); /* 0 to 1 and back each second */
+    int ticking = known && !ended;
+    int sky_look = look == L_SKY24 || look == L_SKY12;
+    int by_digits = look == L_DIGITS || sky_look; /* the kind is in the numbers */
+    uint16_t left = look == L_EDGE || look == L_EDGES ? ink : TFT_WHITE;
+    uint16_t right = look == L_EDGES ? ink : TFT_WHITE;
+    uint16_t fill = look == L_SOLID ? ink : TFT_WHITE;
+    face_dot(0, started, start_told, left, fill,
+             ticking && !sky_look && pulse == P_BAND ? 1 - 0.65f * swell : 1);
+    face_dot(64, ended, end_told, right, fill, 1);
+    if (sky_look && known)
+        sky_band(0, look == L_SKY24 ? 24 : 12, h + m / 60.0f, ticking && pulse == P_BAND ? swell : 0.3f);
+    if (!known) {
+        if (p.kind != K_WORK && !started) wedge(32, DOT_Y + 32, p.kind, 5);
+        return;
+    }
+    float inner = look == L_SOLID ? 25 : 27;
+    if (ticking && p.state != ST_PAUSED) {
+        minute_ring(s, inner, right);
+        if (pulse == P_TIP) { /* a bead at the head of the minute */
+            float a = s / 60.0f * 6.2831853f;
+            int r = 3 + (int)(2 * swell);
+            disc(96 + (int)(28 * sinf(a)) - r, DOT_Y + 32 - (int)(28 * cosf(a)) - r, 2 * r + 1, TFT_WHITE);
+        }
+    }
+    uint16_t on_fill = by_digits && p.kind != K_WORK ? ink : TFT_BLACK;
+    uint16_t on_black = by_digits ? ink : TFT_WHITE;
+    digits(32, h, started ? on_fill : on_black);
+    digits(96, m, ended ? on_fill : on_black);
+    if (ticking && pulse == P_COLON) { /* in the hollows where the circles meet */
+        uint16_t c = shade(TFT_WHITE, 1 - 0.8f * swell);
+        disc(61, DOT_Y + 2, 7, c);
+        disc(61, DOT_Y + 55, 7, c);
+    }
+    if (ticking && pulse == P_DOT) {
+        int r = 2 + (int)(3 * swell);
+        disc(64 - r, 11 - r, 2 * r + 1, TFT_WHITE); /* a top line, if any, is drawn over it */
     }
 }
 
 static void draw_log() {
     plain &p = lg.p;
     if (p.held) return;
+    if (sheet.open && !sheet.choosing) { draw_sheet_list(); return; }
     int done = done_at != 0, open = p.state != ST_OUT, started = done || open;
     int64_t start_ms = p.start_ms, end_ms = p.end_ms;
     int start_told = p.start_told, end_told = p.end_told, ended = done;
-    if (telling >= 0) {
-        int64_t back = (int64_t)STEPS[step_at] * 60000;
-        if (telling == END_END) { ended = 1; end_told = 1; end_ms = uptime_ms() - back; }
-        else {
-            start_ms = (open ? p.start_ms : (int64_t)uptime_ms()) - back;
+    if (sheet.open) { /* draw the record as it would read */
+        int op = sheet.items[sheet.at].op;
+        int64_t back = (int64_t)sheet.value * 60000;
+        if (op == OP_OUT_AGO) {
+            ended = 1; end_told = 1;
+            end_ms = sheet.value ? (int64_t)uptime_ms() - back : p.pause_ms;
+        } else if (op == OP_IN_AGO) {
+            start_ms = (int64_t)uptime_ms() - back;
             started = start_told = 1;
         }
     }
-    end_dot(0, started, start_told);
-    end_dot(64, ended, end_told);
-    if (p.kind != K_WORK && !(started && start_told)) wedge(32, DOT_Y + 32, p.kind, 5);
-    if (started) stamp(1, start_ms);
-    if (ended) stamp(69, end_ms);
-    if (failed_at) centred(4, "NOT SAVED");
-    if (telling >= 0) {
-        char t[10];
-        snprintf(t, sizeof t, "-%d MIN", STEPS[step_at]);
-        centred(4, t);
+    face(started, start_told, ended, end_told);
+    if (!failed_at && !asking && !sheet.open && (p.state != ST_PAUSED || ended))
+        kind_badge(p.kind, !ended);
+    if (started) stamp_at(1, 90, start_ms, DIM_);
+    if (ended) stamp_at(69, 90, end_ms, DIM_);
+    if (failed_at) head(note_word);
+    if (p.state == ST_PAUSED && !ended) {
+        stamp_at(69, 90, p.pause_ms, DIM_);
+        paused_head();
+    }
+    if (sheet.open) {
+        value_head();
         tab("OK", 0); tab("MORE", 1);
+    } else if (asking) {
+        head("STILL IN?");
+        tab("YES", 0); tab("NO", 1);
     } else if (p.state == ST_PAUSED) {
-        fb.fillRect(64 + 21, DOT_Y + 19, 7, 26, TFT_WHITE);
-        fb.fillRect(64 + 36, DOT_Y + 19, 7, 26, TFT_WHITE);
-        stamp(69, p.pause_ms);
         tab("RESUME", 0); tab("OUT", 1);
     } else if (p.state == ST_IN) {
         tab("PAUSE", 0); tab("OUT", 1);
     } else if (!done) {
         tab("IN", 0); tab(KIND_TAB[p.kind], 1);
+        if (p.kind != K_WORK) { /* the word wears its kind's colour */
+            const char *w = KIND_TAB[p.kind];
+            for (int i = 0; w[i]; i++)
+                letter(128 - ((int)strlen(w) * 12 - 2) - 4 + i * 12, 110, w[i],
+                       p.kind == K_TEACH ? PURPLE_ : BLUE_);
+        }
     }
 }
 
@@ -257,8 +643,7 @@ static void draw_words(int pg, const char *owner) {
         {"WORK", "TEACH", "LEARN", "IN HOURS", ""},
         {"ME", "ALL ACTS", "NO END", "DATE", ""},
         {"OWN TIME", "SERVES", "SLOW HOLD", "REVIEW", "YEARLY"}};
-    centred(3, GROUP[pg]);
-    fb.drawFastHLine(0, 20, 128, TAB_);
+    title(GROUP[pg]);
     for (int i = 0; i < 5; i++)
         centred(24 + i * 16, pg == G_IN && i == 0 ? owner : LINES[pg][i]);
 }
@@ -298,8 +683,9 @@ static void draw_ring() {
         {108, 108, 0, 108, 108, 0, 108},     /* list: pairs */
         {127, 65, 65, 73, 65, 65, 127},      /* log: the genesis square */
         {28, 34, 34, 127, 119, 119, 127},    /* lock */
+        {28, 34, 73, 93, 73, 34, 28},        /* face */
         {8, 24, 63, 127, 63, 24, 8}};        /* back */
-    static const char *const WORD[I_COUNT] = {"TODAY", "LIST", "LOG", "LOCK", "BACK"};
+    static const char *const WORD[I_COUNT] = {"TODAY", "LIST", "LOG", "LOCK", "FACE", "BACK"};
     for (int row = 0; row < 7; row++)
         for (int col = 0; col < 7; col++)
             if (ICON[mn.item][row] & (64 >> col)) fb.fillRect(22 + col * 12, 9 + row * 12, 12, 12, TFT_WHITE);
@@ -311,7 +697,7 @@ static void draw_today() {
     char s[12] = "-:--";
     int known = lb_today(&lg, &t, uptime_ms());
     int64_t all = t.ms[K_WORK] + t.ms[K_TEACH] + t.ms[K_LEARN];
-    centred(3, t.unplaced ? "AT LEAST" : "TODAY"); /* some time cannot be placed */
+    title(t.unplaced ? "AT LEAST" : "TODAY"); /* some time cannot be placed */
     if (known) duration(s, sizeof s, all);
     int w = (int)strlen(s) * 24 - 4, x = 64 - w / 2; /* twice the size */
     for (int i = 0; s[i]; i++)
@@ -320,7 +706,7 @@ static void draw_today() {
                 const uint8_t *g = FONT[s[i] == ':' ? 36 : s[i] == '-' ? 37 : 26 + s[i] - '0'];
                 if (g[row] & (16 >> col)) fb.fillRect(x + i * 24 + col * 4, 24 + row * 4, 4, 4, TFT_WHITE);
             }
-    int y = 58;
+    int y = 56;
     for (int k = K_TEACH; k <= K_LEARN; k++)
         if (t.ms[k]) {
             duration(s, sizeof s, t.ms[k]);
@@ -328,10 +714,16 @@ static void draw_today() {
             text(40, y, s);
             y += 16;
         }
-    if (t.told_ms) {
+    if (t.break_ms) { /* breaks are not part of the total above */
+        duration(s, sizeof s, t.break_ms);
+        fb.fillRect(13, y + 2, 4, 10, GREEN_); fb.fillRect(22, y + 2, 4, 10, GREEN_);
+        text(40, y, s);
+        y += 16;
+    }
+    if (t.told_ms && y <= 88) {
         duration(s, sizeof s, t.told_ms);
-        small_pair(8, 90, 12, 1, 1, 1, 1);
-        text(40, 89, s);
+        small_pair(8, y + 1, 12, 1, 1, 1, 1);
+        text(40, y, s);
     }
     tab("BACK", 0); tab("LIST", 1);
 }
@@ -366,20 +758,90 @@ static void draw_record() {
     centred(4, s);
     end_dot(0, 1, r.start_told);
     end_dot(64, !r.open, r.end_told);
-    if (r.kind != K_WORK && !r.start_told) wedge(32, DOT_Y + 32, (plain_kind)r.kind, 5);
+    if (r.kind != K_WORK) { /* the ringed core fills the dot: the kind moves up */
+        if (r.start_told) wedge(10, 10, (plain_kind)r.kind, 2);
+        else wedge(32, DOT_Y + 32, (plain_kind)r.kind, 5);
+    }
     stamp(1, r.start_ms);
     if (!r.open) stamp(69, r.end_ms);
-    tab("BACK", 0); tab("NEXT", 1);
+    tab("FIX", 0); tab("NEXT", 1);
+}
+
+/* ---- correcting a record: what, the new value, then was and now ---- */
+
+static const char *const FIELD[] = {"START", "END", "KIND"};
+
+static void big_stamp(int y, int64_t ms) {
+    int m = lb_clock(&lg, ms);
+    char s[6] = "--:--";
+    if (m >= 0) snprintf(s, sizeof s, "%02d:%02d", m / 60 % 24, m % 60);
+    for (int i = 0; s[i]; i++)
+        for (int row = 0; row < 7; row++)
+            for (int col = 0; col < 5; col++) {
+                const uint8_t *g = FONT[s[i] == ':' ? 36 : s[i] == '-' ? 37 : 26 + s[i] - '0'];
+                if (g[row] & (16 >> col)) fb.fillRect(6 + i * 24 + col * 4, y + row * 4, 4, 4, TFT_WHITE);
+            }
+}
+
+static void draw_fix() {
+    lb_record r;
+    int64_t now = uptime_ms();
+    if (!fix_record(&lg, fx.key, &r, now)) return;
+    int time = fx.field != FX_KIND;
+    int64_t was = fx.field == FX_END ? r.end_ms : r.start_ms;
+    int64_t is = was + (int64_t)fx.value * 60000;
+    if (fx.stage == FIX_WHAT) {
+        char name[12];
+        snprintf(name, sizeof name, "FIX %s", FIELD[fx.field]);
+        title(name);
+        end_dot(0, 1, r.start_told);
+        end_dot(64, !r.open, r.end_told);
+        stamp(1, r.start_ms);
+        if (!r.open) stamp(69, r.end_ms);
+        if (time) fb.drawRect(fx.field == FX_START ? 0 : 66, 87, 61, 19, BLUE_); /* the time in question */
+        else wedge(64, DOT_Y + 32, (plain_kind)r.kind, 5);
+        tab("TAKE", 0); tab("NEXT", 1);
+        return;
+    }
+    title(fx.failed ? "NOT SAVED" : FIELD[fx.field]);
+    char s[16], d[12];
+    if (fx.stage == FIX_VALUE) {
+        if (time) {
+            big_stamp(36, is);
+            snprintf(s, sizeof s, "%c%d MIN", fx.value < 0 ? '-' : '+', fx.value < 0 ? -fx.value : fx.value);
+        } else {
+            wedge(64, 50, (plain_kind)fx.value, 6);
+            snprintf(s, sizeof s, "%s", KIND_TAB[fx.value]);
+        }
+        centred(76, s);
+        tab("OK", 0); tab("MORE", 1);
+        return;
+    }
+    if (time) {
+        text(4, 26, "WAS"); stamp_at(64, 26, was);
+        text(4, 48, "NOW"); stamp_at(64, 48, is);
+        fb.drawRect(1, 45, 126, 20, BLUE_);
+        duration(d, sizeof d, fix_worked(&lg, fx.key, fx.field, fx.value, now));
+        snprintf(s, sizeof s, "TIME %s", d);
+        centred(76, s);
+    } else {
+        snprintf(s, sizeof s, "WAS %s", KIND_TAB[r.kind]);
+        centred(30, s);
+        snprintf(s, sizeof s, "NOW %s", KIND_TAB[fx.value]);
+        centred(56, s);
+        fb.drawRect(1, 53, 126, 20, BLUE_);
+    }
+    tab("SAVE", 0); tab("NO", 1);
 }
 
 static void draw_about() {
     if (mn.page == 0) {
-        centred(3, "LOG OF");
+        title("LOG OF");
         circle(64, 56, 60, 6);
         centred(49, lb_owner(&lg));
     } else if (mn.page == 1) {
         char s[12];
-        centred(3, "ENTRIES");
+        title("ENTRIES");
         snprintf(s, sizeof s, "%d", (int)lg.core.n_marks);
         centred(28, s);
         centred(56, "ROOM");
@@ -394,6 +856,7 @@ static void draw_menu() {
     else if (mn.v == V_TODAY) draw_today();
     else if (mn.v == V_LIST) draw_list();
     else if (mn.v == V_RECORD) draw_record();
+    else if (mn.v == V_FIX) draw_fix();
     else draw_about();
 }
 
@@ -407,7 +870,8 @@ static void draw() {
         circle(64, 44, 14, 0);
         centred(66, "HOLD BOTH"); centred(84, "TO SIGN");
         tab("BACK", 1);
-    } else if (mn.v != V_HOME) draw_menu();
+    } else if (picking) draw_picker();
+    else if (mn.v != V_HOME) draw_menu();
     else draw_log();
     show();
 }
@@ -438,7 +902,8 @@ static void anchor_from_clock() {
     gettimeofday(&tv, NULL);
     if (tv.tv_sec < 1700000000) return;
     size_t from = lg.core.n_marks;
-    lb_anchor(&lg, (uint32_t)(tv.tv_sec / 60), tz, uptime_ms());
+    lb_anchor(&lg, (uint32_t)(tv.tv_sec / 60), tz, uptime_ms(),
+              (uint32_t)(tv.tv_sec % 60) * 1000 + tv.tv_usec / 1000);
     report(from);
 }
 
@@ -474,47 +939,75 @@ static void open_log() {
         play(16, STAGE_MS);
     }
     report(from);
-    if (failed) failed_at = millis() | 1;
+    if (failed) note("NOT SAVED");
     released();
     plain_buttons_init(&btn); /* a skipping press is not also a punch */
     last_input = millis();
     draw();
 }
 
-static int next_step(int end, int from) {
-    for (int i = 0; i < NSTEPS; i++) {
-        int at = (from + i) % NSTEPS;
-        if (plain_can_tell(&lg.p, (plain_end)end, STEPS[at], uptime_ms())) return at;
+/* A destination taken from below the bar. */
+static void go_to(uint8_t op) {
+    menu_home(&mn);
+    done_at = 0;
+    if (op == OP_LOCK) lg.p.held = 1;
+    else if (op == OP_TODAY) { mn.v = V_TODAY; mn.item = I_TODAY; }
+    else if (op == OP_LIST) { mn.v = V_LIST; mn.item = I_LIST; mn.filter = F_DONE; }
+    else if (lg.instance) {
+        mn.v = V_FIX;
+        fix_from_home = 1;
+        fix_begin(&fx, &lg, lg.instance, uptime_ms());
     }
-    return -1;
 }
 
 static void apply_log(plain_event ev) {
     size_t from = lg.core.n_marks;
     int wrote = 0;
     if (lb_stage_of(&lg) != LB_READY) { if (ev == EV_A) open_log(); return; }
-    if (telling < 0 && !lg.p.held && (mn.v != V_HOME || ev == EV_BOTH)) {
+    if (mn.v == V_FIX && ev != EV_BOTH) {
+        if (fix_press(&fx, &lg, ev, uptime_ms()) != FIX_STAY) {
+            if (fix_from_home) menu_home(&mn); else mn.v = V_RECORD;
+        }
+        if (lg.core.n_marks != from) report(from);
+        return;
+    }
+    if (picking) { pick_press(ev); return; }
+    if (sheet.open && ev != EV_BOTH) {
+        map_result res = map_press(&sheet, &lg, ev, uptime_ms());
+        if (res == MAP_REFUSED) note("NOT SAVED");
+        if (res == MAP_GO) go_to(sheet.items[sheet.at].op);
+        if (lg.core.n_marks != from) {
+            done_at = lg.p.state == ST_OUT ? millis() | 1 : 0;
+            report(from);
+        }
+        return;
+    }
+    if (!lg.p.held && (mn.v != V_HOME || ev == EV_BOTH)) {
         static int which[LB_MAX_RECORDS];
-        if (menu_press(&mn, ev, filtered(which))) lg.p.held = 1;
+        view was = mn.v;
+        int took = menu_press(&mn, ev, filtered(which));
+        if (took == 1) lg.p.held = 1;
+        if (took == 2) { picking = PICK_ROOT; pick_at = 0; }
+        if (was == V_RECORD && mn.v == V_FIX)
+            fix_from_home = 0, fix_begin(&fx, &lg, recs[which[mn.cursor - 1]].key, uptime_ms());
         done_at = 0;
         return;
     }
-    if (telling >= 0) {
+    if (asking && ev != EV_BOTH) {
+        asking = 0;
+        snooze_until = uptime_ms() + SNOOZE_MS;
         if (ev == EV_A) {
-            wrote = lb_tell(&lg, (plain_end)telling, STEPS[step_at], uptime_ms());
-            telling = -1;
-        } else if (ev == EV_B) {
-            step_at = next_step(telling, step_at + 1);
-            if (step_at < 0) telling = -1;
-        } else telling = -1; /* any hold cancels */
-    } else if ((ev == EV_HOLD_A || ev == EV_HOLD_B) && !lg.p.held) {
-        int end = ev == EV_HOLD_A ? END_START : END_END;
-        step_at = next_step(end, 0);
-        telling = step_at < 0 ? -1 : end;
-        done_at = 0;
+            wrote = watch_still_yes(&lg, uptime_ms());
+            if (!wrote) snooze_until = 0;
+        } else if (ev == EV_B) map_open(&sheet, &lg, EV_HOLD_B, uptime_ms()); /* out, earlier */
+    } else if (ev == EV_HOLD_A || ev == EV_HOLD_B) {
+        if (!lg.p.held) {
+            done_at = 0;
+            if (!map_open(&sheet, &lg, ev, uptime_ms())) note("NOTHING YET");
+        }
     } else wrote = lb_press(&lg, ev, uptime_ms());
 
-    if (wrote < 0) failed_at = millis() | 1;
+    if (wrote < 0) note("NOT SAVED");
     if (lg.core.n_marks != from) {
         done_at = lg.p.state == ST_OUT ? millis() | 1 : 0;
         report(from);
@@ -525,6 +1018,8 @@ static void apply_log(plain_event ev) {
 static void apply(plain_event ev) {
     if (ev == EV_NONE) return;
     last_input = millis();
+    if (asking && !lit) { backlight(1); draw(); return; } /* first wake it: see the question */
+    if (ev == EV_BOTH) { asking = 0; sheet.open = 0; }
     if (mode == M_INTRO) { if (ev == EV_A) mode = M_NAME; }
     else if (mode == M_NAME) {
         name_press(&nm, ev);
@@ -557,8 +1052,77 @@ static void serial_command(int c) {
         menu_home(&mn);
         mn.v = n <= 1 ? V_RING : n == 2 ? V_TODAY : n == 3 ? V_LIST : n == 4 ? V_RECORD : V_LOG;
         if (n == 4) mn.cursor = 1;
-        draw();
+        if (n >= 6 && n <= 8) { /* the fix screens on the newest record; no writing */
+            static int which[LB_MAX_RECORDS];
+            fixing was = fx;
+            mn.filter = F_DONE;
+            if (filtered(which)) {
+                mn.v = V_FIX;
+                fix_begin(&fx, &lg, recs[which[0]].key, uptime_ms());
+                if (n >= 7) fix_press(&fx, &lg, EV_A, uptime_ms());
+                if (n == 8) fix_press(&fx, &lg, EV_A, uptime_ms());
+            }
+            draw();
+            fx = was;
+        } else draw();
         mn = keep;
+    }
+    else if (c == 'S') { /* S<minutes>: how long before "still in?", until restart */
+        still_min = max(1, (int)Serial.parseInt());
+        snooze_until = 0;
+        Serial.printf("STILL %d\n", still_min);
+    }
+    else if (c == 'q') { /* q<n>: draw a timer screen without writing: 0 asks, else rest n */
+        int n = (int)Serial.parseInt();
+        plain keep = lg.p;
+        uint32_t was = failed_at;
+        if (n) {
+            lg.p.state = ST_PAUSED; show_rest = n;
+            lg.p.start_ms = (int64_t)uptime_ms() - 3600000;
+            lg.p.pause_ms = (int64_t)uptime_ms() - n * 60000ll / 3;
+        } else { lg.p.state = ST_IN; lg.p.start_ms = (int64_t)uptime_ms() - 7200000; asking = 1; }
+        draw();
+        lg.p = keep; show_rest = 0; asking = 0; failed_at = was;
+    }
+    else if (c == 'g') { /* g<list><row>: open a FACE preview; writes nothing */
+        int n = (int)Serial.parseInt();
+        picking = n / 10 == 2 ? PICK_PULSE : PICK_LOOK;
+        pick_at = n % 10 % pick_count();
+        last_input = millis();
+        draw();
+    }
+    else if (c == 'l') look = (int)Serial.parseInt() % L_COUNT; /* face look */
+    else if (c == 'e') /* what the bench needs to know */
+        Serial.printf("FACE look=%d pulse=%d frames=%lu up_ms=%lu\n", look, pulse,
+                      (unsigned long)frames, (unsigned long)millis());
+    else if (c == 'y') { /* y<kind><0|1>: preview the face out or in; writes nothing */
+        int n = (int)Serial.parseInt();
+        plain keep = lg.p;
+        lg.p.held = 0;
+        lg.p.kind = (plain_kind)(n / 10 % 3);
+        lg.p.state = n % 10 ? ST_IN : ST_OUT;
+        lg.p.start_ms = (int64_t)uptime_ms() - 3600000; lg.p.start_told = 0;
+        int was = asking;
+        asking = 0;
+        draw();
+        asking = was;
+        lg.p = keep;
+        preview_until = millis() + 3000; /* leave it up long enough to be read */
+    }
+    else if (c == 'o') { /* o<n>: what a hold opens, without writing: 1 kinds, 2 pause,
+                          * 3 resume, 4 out at pause, 5 a break counting down */
+        int n = (int)Serial.parseInt();
+        plain keep = lg.p;
+        map_sheet was = sheet;
+        int64_t now = (int64_t)uptime_ms();
+        lg.p.held = 0;
+        lg.p.state = n == 1 ? ST_OUT : n == 2 ? ST_IN : ST_PAUSED;
+        lg.p.start_ms = now - 3600000; lg.p.pause_ms = now - 100000;
+        lg.p.last_ms = n == 2 ? now - 600000 : lg.p.pause_ms;
+        if (n == 5) { sheet.open = 0; show_rest = 5; show_break = 1; }
+        else map_open(&sheet, &lg, n == 1 || n == 4 ? EV_HOLD_B : EV_HOLD_A, now);
+        draw();
+        lg.p = keep; sheet = was; show_rest = show_break = 0;
     }
     else if (c == 'f') frame(constrain((int)Serial.parseInt(), 1, 16)); /* to inspect */
     else if (c == 'T') { /* T<utc seconds> <minutes east of UTC> */
@@ -604,6 +1168,7 @@ static int replay(void *ctx, const babb_mark *m) {
 }
 
 void setup() {
+    face_load();
     Serial.begin(115200);
     Serial.setTxTimeoutMs(50);
     pinMode(0, INPUT_PULLUP);
@@ -651,14 +1216,35 @@ void setup() {
 void loop() {
     apply(plain_buttons_poll(&btn, digitalRead(0) == LOW, digitalRead(47) == LOW, millis()));
     while (Serial.available()) serial_command(Serial.read());
+    int home = mode == M_LOG && mn.v == V_HOME && !lg.p.held && !sheet.open;
+    if (home && !asking && uptime_ms() >= snooze_until
+        && watch_still_due(&lg, still_min * 60000ll, uptime_ms())) {
+        asking = 1; last_input = millis(); draw(); backlight(1);
+    }
+    if (asking && lg.p.state != ST_IN) asking = 0;
+    if (lg.p.state == ST_PAUSED && home) {
+        int span = watch_rest_minutes(&lg);
+        if (span && lg.p.pause_ms != rang_for && (int64_t)uptime_ms() - lg.p.pause_ms >= span * 60000ll) {
+            rang_for = lg.p.pause_ms; last_input = millis(); draw(); backlight(1);
+        }
+    }
+    static uint32_t ticked; /* the face moves, so keep drawing it */
+    if (mode == M_LOG && mn.v == V_HOME && picking != PICK_ROOT && !lg.p.held && lit
+        && (int32_t)(millis() - preview_until) >= 0 && face_tick() != ticked) {
+        ticked = face_tick();
+        frames++;
+        draw();
+    }
     uint32_t quiet = millis() - last_input;
-    if (telling >= 0 && quiet > STEP_MS) { telling = -1; draw(); }
+    if (sheet.open && quiet > DARK_MS) { sheet.open = 0; draw(); }
+    if (picking && quiet > FIX_MS) { picking = PICK_NONE; draw(); }
     /* a menu left alone goes home, so a press on a dark screen is never lost in it */
-    if (mn.v != V_HOME && quiet > DARK_MS) { menu_home(&mn); draw(); }
+    if (mn.v != V_HOME && quiet > (mn.v == V_FIX ? FIX_MS : DARK_MS)) { menu_home(&mn); draw(); }
     if (done_at && millis() - done_at > DONE_MS) { done_at = 0; lg.p.kind = K_WORK; draw(); }
     if (failed_at && millis() - failed_at > DONE_MS) { failed_at = 0; draw(); }
     /* only while out: punching out must stay a single press */
-    if (mode == M_LOG && lg.p.state == ST_OUT && !lg.p.held && quiet > HOLD_MS) { lg.p.held = 1; draw(); backlight(0); }
-    else if (lit && quiet > (mode == M_LOG ? DARK_MS : OPENING_DARK_MS)) backlight(0);
+    if (SCREEN_STAYS_ON) { /* no auto-lock, no sleep */ }
+    else if (mode == M_LOG && lg.p.state == ST_OUT && !lg.p.held && quiet > HOLD_MS) { lg.p.held = 1; draw(); backlight(0); }
+    else if (lit && quiet > (asking ? ASK_MS : mn.v == V_FIX ? FIX_MS : mode == M_LOG ? DARK_MS : OPENING_DARK_MS)) backlight(0);
     delay(2);
 }

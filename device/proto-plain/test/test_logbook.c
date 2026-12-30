@@ -33,7 +33,7 @@ int main(void) {
     babb_journal j;
     boot(&l, &j, 1, 0);
     assert(lb_stage_of(&l) == LB_EMPTY);
-    assert(lb_genesis(&l, "", 10) && lb_open_next(&l, 10) == -1 && lb_anchor(&l, 100, 0, 10));
+    assert(lb_genesis(&l, "", 10) && lb_open_next(&l, 10) == -1 && lb_anchor(&l, 100, 0, 10, 0));
 
     name_entry n = {0};
     name_press(&n, EV_BOTH); assert(!n.done);           /* no empty name */
@@ -59,7 +59,7 @@ int main(void) {
     assert(l.core.n_marks == (size_t)LB_OPENING_N + 1);
     assert(!strcmp(lb_owner(&l), "MORGEN"));
     assert(lb_clock(&l, 25) == -1);
-    assert(!lb_anchor(&l, 600, -300, 1000));             /* 10:00 UTC, UTC-5 */
+    assert(!lb_anchor(&l, 600, -300, 1000, 0));             /* 10:00 UTC, UTC-5 */
     assert(lb_clock(&l, 1000) == 5 * 60);
 
     assert(lb_press(&l, EV_B, 2000) == 0 && l.p.kind == K_TEACH);
@@ -83,7 +83,7 @@ int main(void) {
     assert(l.p.state == ST_IN && l.p.kind == K_TEACH && l.p.start_told);
     assert(lb_stage_of(&l) == LB_READY && !strcmp(lb_owner(&l), "MORGEN"));
     assert(lb_clock(&l, l.p.start_ms) == -1);            /* no anchor this boot yet */
-    assert(!lb_anchor(&l, 660, -300, 1000));             /* an hour later */
+    assert(!lb_anchor(&l, 660, -300, 1000, 0));             /* an hour later */
     assert(lb_clock(&l, l.p.start_ms) >= 0);
     assert(lb_tell(&l, END_END, 10, 20 * MIN) == 1);
     assert(l.p.state == ST_OUT && l.p.end_told && l.p.end_ms == (int64_t)(10 * MIN));
@@ -118,12 +118,24 @@ int main(void) {
         assert(lb_tell(&l, END_END, 1, 100 * MIN) == 1);
         for (size_t i = 0; i < l.core.n_marks; i++) {
             const babb_mark *m = &l.core.marks[i];
-            printf("MARK seq=%u boot=%u phase=%u stratum=%u cls=%u tick=%llu min=%u wall=%u inst=%u cite=%u '%s'\n",
+    printf("MARK seq=%u boot=%u phase=%u stratum=%u cls=%u tick=%llu min=%u wall=%u inst=%u cite=%u '%s'\n",
                    (unsigned)m->seq, (unsigned)m->boot_id, m->phase, m->stratum, m->cls,
                    (unsigned long long)m->tick_occ, m->provided_min,
                    (unsigned)m->wall_epoch_min, (unsigned)m->instance, (unsigned)m->cite, m->assoc);
         }
         return 0;
+    }
+    /* wall time rides on the click; it never moves it */
+    {
+        static logbook w;
+        static babb_journal wj;
+        boot(&w, &wj, 9, 0);
+        assert(!lb_genesis(&w, "MORGEN", 10));
+        for (int g; (g = lb_open_next(&w, 10)) > 0;) {}
+        assert(!lb_anchor(&w, 1440 * 100 + 600, 0, 5000, 45000)); /* 10:00:45 */
+        assert(w.core.marks[w.core.n_marks - 1].tick_occ == 5000);
+        assert(lb_clock(&w, 5000) == 600 && lb_clock(&w, 5000 + 14999) == 600);
+        assert(lb_clock(&w, 5000 + 15000) == 601);
     }
     puts("logbook: all checks passed");
     return 0;

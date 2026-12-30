@@ -88,7 +88,7 @@ def acts(marks):
                             "scope": Scope(OPEN, OPEN, DEVICE, OPEN, OPEN)}
     yield 1, "initiate: this device's board", Act(
         "initiate", owner, DEVICE, data={**board, "parent": ROOT})
-    kind, said = "work", {}
+    kind, said, fixes, punched = "work", {}, {}, {}
     for m in marks:
         phase = m["phase"]
         if phase not in (BEGIN, END, SUSPEND, RESUME, FACET, DISPOSITION):
@@ -98,6 +98,46 @@ def acts(marks):
             kind = CLS[m["cls"]]
         roles = {"s": owner, "o": "own-time", "k": kind, "m": {"type": "void"}}
         data = {"tick": m["tick"] // 1000, **({"minutes_earlier": m["min"]} if told else {})}
+        if phase == FACET and m["assoc"] == "STILL":
+            yield m["seq"], f"still working (sample)", Act(
+                "act", owner, DEVICE, verb=32, phase=Phase.SAMPLE,
+                roles=roles, data={**data, "key": f"s{m['inst']}"})
+            continue
+        if phase == FACET and m["assoc"] == "REST":
+            yield m["seq"], f"rest of {m['min']} min intended (projected)", Act(
+                "act", owner, DEVICE, verb=33, phase=Phase.INSTANT,
+                stratum=Stratum.PROJECTED, roles=roles,
+                data={**data, "minutes": m["min"], "key": f"s{m['inst']}"})
+            continue
+        if phase == FACET and m["assoc"] == "BREAK":
+            yield m["seq"], "pause claimed as a break (sample)", Act(
+                "act", owner, DEVICE, verb=33, phase=Phase.SAMPLE, roles=roles,
+                data={**data, "claim": "break", "key": f"s{m['inst']}"})
+            continue
+        if phase == FACET and m["assoc"] not in ("", "ATP"):
+            # a correction said: a reported instant, confirmed by the next entry
+            data["field"] = {"S": "start", "E": "end", "K": "kind"}[m["assoc"][0]]
+            if m["assoc"][0] == "K":
+                roles["k"] = CLS[m["cls"]]
+            else:
+                data["offset_min"] = -m["min"] if m["assoc"][1:] == "-" else m["min"]
+            act = Act("act", owner, DEVICE, verb=96, phase=Phase.INSTANT,
+                      stratum=Stratum.REPORTED, roles={**roles, "src": "owner"}, data=data)
+            said[m["seq"]] = act_digest(act)
+            fixes[m["seq"]] = (m["assoc"][0], roles["k"])
+            yield m["seq"], f"said: {data['field']} corrected", act
+            continue
+        if phase == FACET and m["cite"] in fixes:
+            field, fixed_kind = fixes[m["cite"]]
+            target = punched.get((m["inst"], "E" if field == "E" else "S"))
+            records = said[m["cite"]]
+            yield m["seq"], f"confirmed: {field} corrected (SUPERSEDE)", Act(
+                "act", owner, DEVICE, verb=3,
+                cites=(target, records) if target else (records,),
+                roles={**roles, "k": fixed_kind, "owner": owner,
+                       "m": {"type": "text", "value": "corrected"}},
+                data={**data, "records": records})
+            continue
         if told and phase == FACET and not m["cite"]:
             # a statement: a reported instant, recorded by whatever confirms it
             act = Act("act", owner, DEVICE, verb=96, phase=Phase.INSTANT,
@@ -120,10 +160,13 @@ def acts(marks):
         if m["inst"]:
             data["key"] = f"s{m['inst']}"  # the device's key for this stretch
         label = "confirmed" if cites else "told" if told else "punched"
-        yield m["seq"], f"{label} {kind} position {verb} {shape.name.lower()}", Act(
+        act = Act(
             "act", owner, DEVICE, verb=verb, phase=shape, cites=cites,
             stratum=Stratum.REPORTED if told else Stratum.ENACTED,
             roles={**roles, **({"src": "owner"} if told else {})}, data=data)
+        if phase in (BEGIN, END, DISPOSITION):
+            punched[(m["inst"], "S" if phase == BEGIN else "E")] = act_digest(act)
+        yield m["seq"], f"{label} {kind} position {verb} {shape.name.lower()}", act
 
 
 def main():
