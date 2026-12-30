@@ -72,51 +72,68 @@ static void draw(){
     static ui_model m; ui_build(face,&core,&ctx,
         (app.mode==APP_MENU||app.mode==APP_CODE_LIST||
          app.mode==APP_TOTALS||app.mode==APP_NEARBY)?&app.list:0,&m);
-    tft.fillScreen(TFT_BLACK);
-    /* header */
-    tft.setTextDatum(TL_DATUM);tft.setTextColor(m.color565,TFT_BLACK);
-    tft.drawString(m.state,4,2,2);
-    tft.setTextDatum(TR_DATUM);tft.setTextColor(TFT_WHITE,TFT_BLACK);
+    /* Colour roles: PRIMARY data, MUTED labels/hint, accent
+     * state/token/icon/cursor, RULE hairlines (ui.h). */
+    tft.fillScreen(UI_COL_BG);
+    draw_bmp9(UI_ICON_BITMAPS[m.icon],4,4,m.color565);
+    tft.setTextDatum(TL_DATUM);tft.setTextColor(m.color565,UI_COL_BG);
+    tft.drawString(m.state,17,2,2);
+    tft.setTextDatum(TR_DATUM);tft.setTextColor(UI_COL_PRIMARY,UI_COL_BG);
     tft.drawString(m.header_time,124,2,2);
-    tft.drawFastHLine(4,20,120,TFT_DARKGREY);
+    tft.drawFastHLine(4,UI_RULE_TOP,120,UI_COL_RULE);
     if(face==UI_FACE_START_HOLD||face==UI_FACE_START_AUTO){
-        tft.drawBitmap(60,34,b_mark,8,16,TFT_GREEN);
-        tft.setTextDatum(MC_DATUM);tft.setTextColor(TFT_WHITE,TFT_BLACK);
-        tft.drawString("BABB",64,66,4);tft.drawString("hold both",64,94,2);
+        tft.drawBitmap(60,34,b_mark,8,16,m.color565);
+        tft.setTextDatum(MC_DATUM);tft.setTextColor(UI_COL_PRIMARY,UI_COL_BG);
+        tft.drawString("BABB",64,66,4);
+        tft.setTextColor(UI_COL_MUTED,UI_COL_BG);
+        tft.drawString("hold both",64,94,2);
         return;}
-    /* token provenance column */
-    draw_token(m.token,11,32,m.color565);
-    tft.setTextDatum(TL_DATUM);tft.setTextColor(TFT_DARKGREY,TFT_BLACK);
-    tft.drawString(m.token_label,22,26,1);
-    if(m.big[0]){tft.setTextDatum(MC_DATUM);tft.setTextColor(TFT_WHITE,TFT_BLACK);
-        tft.drawString(m.big,64,52,4);}
-    int y=m.big[0]?72:44;
-    if(m.dense&&!m.has_list){ /* TODAY symbol list, font1 fallback */
-        for(unsigned i=0;i<m.n_dense&&i<8;i++){int ry=42+i*11;
+    draw_token(m.token,11,UI_TOKEN_Y+4,m.color565);
+    tft.setTextDatum(TL_DATUM);tft.setTextColor(UI_COL_MUTED,UI_COL_BG);
+    tft.drawString(m.token_label,22,UI_TOKEN_Y,1);
+    if(m.status[0]){tft.setTextDatum(TR_DATUM);
+        tft.drawString(m.status,124,UI_TOKEN_Y,1);}
+    if(m.big[0]){tft.setTextDatum(MC_DATUM);
+        tft.setTextColor(UI_COL_PRIMARY,UI_COL_BG);
+        tft.drawString(m.big,64,UI_BIG_CY,4);}
+    if(m.has_list){int start=(int)m.list.cursor-1;if(start<0)start=0;
+        if(start+4>(int)m.list.n)start=m.list.n>4?(int)m.list.n-4:0;
+        for(int i=start;i<(int)m.list.n&&i<start+4;i++){
+            int ry=UI_LIST_Y+(i-start)*UI_ROW_PITCH;
+            int cur=i==(int)m.list.cursor;
+            if(cur)tft.fillRect(2,ry-2,124,15,m.color565);
+            if(m.list.icons[i]>=0)
+                draw_bmp9(UI_ICON_BITMAPS[m.list.icons[i]],6,ry+2,
+                          cur?UI_COL_BG:m.color565);
+            tft.setTextDatum(TL_DATUM);
+            tft.setTextColor(cur?UI_COL_BG:UI_COL_PRIMARY,
+                             cur?m.color565:UI_COL_BG);
+            tft.drawString(m.list.items[i],m.list.icons[i]>=0?20:10,ry,2);}}
+    else if(m.dense){
+        for(unsigned i=0;i<m.n_dense&&i<6;i++){
+            int ry=UI_DENSE_Y+(int)i*UI_DENSE_PITCH;
             if(m.dense_rows[i].sym>=0)
                 draw_bmp9(UI_SYM_BITMAPS[m.dense_rows[i].sym],6,ry,
                           UI_SYM_COLORS[m.dense_rows[i].sym]);
-            tft.setTextDatum(TL_DATUM);tft.setTextColor(TFT_WHITE,TFT_BLACK);
+            tft.setTextDatum(TL_DATUM);
+            tft.setTextColor(UI_COL_PRIMARY,UI_COL_BG);
             tft.drawString(m.dense_rows[i].label,22,ry,1);
             tft.setTextDatum(TR_DATUM);
             tft.drawString(m.dense_rows[i].value,124,ry,1);}
-        y=42+8*11;}
-    else if(m.has_list){int start=(int)m.list.cursor-1;if(start<0)start=0;
-        if(start+4>(int)m.list.n)start=m.list.n>4?(int)m.list.n-4:0;
-        for(int i=start;i<(int)m.list.n&&i<start+4;i++){int ry=44+(i-start)*16;
-            if(i==(int)m.list.cursor)tft.fillRect(2,ry-2,124,15,m.color565);
-            tft.setTextDatum(TL_DATUM);
-            tft.setTextColor(i==(int)m.list.cursor?TFT_BLACK:TFT_WHITE,
-                             i==(int)m.list.cursor?m.color565:TFT_BLACK);
-            tft.drawString(m.list.items[i],10,ry,2);}
-        y=44+4*16;}
-    else for(unsigned i=0;i<m.n_rows&&i<3;i++,y+=16){
-        tft.setTextDatum(TL_DATUM);tft.setTextColor(TFT_DARKGREY,TFT_BLACK);
-        tft.drawString(m.rows[i].label,6,y,2);
-        tft.setTextDatum(TR_DATUM);tft.setTextColor(TFT_WHITE,TFT_BLACK);
-        tft.drawString(m.rows[i].value,124,y,2);}
-    tft.drawFastHLine(4,112,120,TFT_DARKGREY);
-    tft.setTextDatum(BL_DATUM);tft.setTextColor(TFT_DARKGREY,TFT_BLACK);
+        if(m.n_rows){int ry=UI_DENSE_Y+6*UI_DENSE_PITCH+4;
+            tft.drawFastHLine(4,ry-3,120,UI_COL_RULE);
+            tft.setTextDatum(TL_DATUM);tft.setTextColor(UI_COL_MUTED,UI_COL_BG);
+            tft.drawString(m.rows[0].label,6,ry,1);
+            tft.setTextDatum(TR_DATUM);tft.setTextColor(UI_COL_PRIMARY,UI_COL_BG);
+            tft.drawString(m.rows[0].value,124,ry,1);}}
+    else{int y=m.big[0]?UI_ROWS_Y_BIG:UI_ROWS_Y;
+        for(unsigned i=0;i<m.n_rows&&i<3;i++,y+=UI_ROW_PITCH){
+            tft.setTextDatum(TL_DATUM);tft.setTextColor(UI_COL_MUTED,UI_COL_BG);
+            tft.drawString(m.rows[i].label,6,y,2);
+            tft.setTextDatum(TR_DATUM);tft.setTextColor(UI_COL_PRIMARY,UI_COL_BG);
+            tft.drawString(m.rows[i].value,124,y,2);}}
+    tft.drawFastHLine(4,UI_RULE_BOTTOM,120,UI_COL_RULE);
+    tft.setTextDatum(BL_DATUM);tft.setTextColor(UI_COL_MUTED,UI_COL_BG);
     tft.drawString(m.hint,6,127,1);
 }
 void setup(){

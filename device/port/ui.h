@@ -31,11 +31,40 @@ typedef enum {
  UI_FACE_REOPEN_DAY, UI_FACE_CLOCK_SET, UI_FACE_NO_LOG,
  UI_FACE_LOG_FULL, UI_FACE_COUNT=45
 } ui_face;
-typedef enum { UI_ICON_MARK,UI_ICON_LOG,UI_ICON_POWER,UI_ICON_ARCHIVE,
- UI_ICON_UPDATE,UI_ICON_MOON,UI_ICON_HOME,UI_ICON_MENU,UI_ICON_PUNCH,
- UI_ICON_LAP,UI_ICON_HELD,UI_ICON_REST,UI_ICON_TAG,UI_ICON_CODE,
- UI_ICON_TOTALS,UI_ICON_NEARBY,UI_ICON_LOCK,UI_ICON_CLOCK,
- UI_ICON_FAULT } ui_icon;
+/* ui_icon is an index into UI_ICON_BITMAPS (icons.h). */
+typedef ui_icon_id ui_icon;
+#define UI_ICON_MARK IC_SEAL
+#define UI_ICON_LOG IC_LOG_OK
+#define UI_ICON_MOON IC_SLEEP
+#define UI_ICON_PUNCH IC_SEAL
+#define UI_ICON_HELD IC_WAITING
+#define UI_ICON_REST IC_SLEEP
+#define UI_ICON_FAULT IC_WARNING
+/* Colour roles (audit 2026-12-29): one role, one colour, every
+ * face. PRIMARY data/state/time/big; MUTED labels/hint/token
+ * label/status; RULE hairlines; accent (color565) state word,
+ * token, header icon, list cursor only. */
+#define UI_COL_BG 0x0000
+#define UI_COL_PRIMARY 0xFFFF
+#define UI_COL_MUTED 0xAD55
+#define UI_COL_RULE 0x52AA
+/* Geometry budget, 128x128: header 2..18, rule 20, token row
+ * 24..32, big centre 52 (font4 ~39..65), rows: big faces <=2
+ * rows at y72 pitch16 (ends 104); plain faces <=3 rows y48
+ * pitch16 (ends 96); list 4 items y42 pitch16 (ends 106);
+ * dense 6 rows y36 pitch10 + summary y100 (ends 108);
+ * rule 112, hint 119..127. Nothing crosses rule 112. */
+#define UI_RULE_TOP 20
+#define UI_TOKEN_Y 24
+#define UI_BIG_CY 52
+#define UI_ROWS_Y_BIG 72
+#define UI_ROWS_Y 48
+#define UI_ROW_PITCH 16
+#define UI_LIST_Y 42
+#define UI_DENSE_Y 36
+#define UI_DENSE_PITCH 10
+#define UI_RULE_BOTTOM 112
+#define UI_HINT_MAX 20
 #define UI_LINES 7
 #define UI_LIST_MAX 72
 #define UI_ITEM_LEN 20
@@ -43,7 +72,7 @@ typedef enum { UI_ICON_MARK,UI_ICON_LOG,UI_ICON_POWER,UI_ICON_ARCHIVE,
  * L-hold leave, both-single leave safely. */
 typedef enum { UI_LIST_ACTIVE=0, UI_LIST_PICKED, UI_LIST_LEFT } ui_list_result;
 typedef struct {
-    char items[UI_LIST_MAX][UI_ITEM_LEN]; unsigned n, cursor;
+    char items[UI_LIST_MAX][UI_ITEM_LEN]; int8_t icons[UI_LIST_MAX]; /*-1 none*/ unsigned n, cursor;
     ui_list_result result;
 } ui_list;
 void ui_list_init(ui_list*l,const char*const*items,unsigned n);
@@ -76,6 +105,7 @@ typedef struct {
     ui_row rows[UI_ROWS]; unsigned n_rows;
     ui_row dense_rows[UI_DENSE_ROWS]; unsigned n_dense; int dense;
     ui_token token; char token_label[16]; /* provenance column */
+    char status[20]; /* token-row right, font1: RUN x5 HELD x4 */
     char state[20];         /* bold top-right: READY/NO CLOCK/... */
     char now[24];           /* "NOW 19:08" or "NOW --:--" */
     char selected[28];      /* "SELECTED WORK" */

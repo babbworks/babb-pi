@@ -84,11 +84,17 @@ void app_gesture(babb_app *a,const gesture *g){
                 else if(!strcmp(it,"NEARBY")){static const char*nb[]={"BB-12 bench","G-07 yard"};
                     ui_list_init(&a->list,nb,2);a->mode=APP_NEARBY;}
                 else if(!strcmp(it,"CLOSE DAY"))a->mode=APP_DAY_CLOSE;
-                else a->mode=APP_NORMAL; /* HOW CODES READ: face via totals mode reuse */
+                else{a->face_view=UI_FACE_CODES_READ;a->mode=APP_FACE;}
             } else if(a->mode==APP_TOTALS){
-                a->totals_window=(int)a->list.cursor; a->mode=APP_NORMAL;
-            } else a->mode=APP_NORMAL; /* nearby stub: pick = view only */
+                static const ui_face twf[]={UI_FACE_TOTALS_TODAY,
+                    UI_FACE_MASTER_WEEK,UI_FACE_MASTER_MONTH,UI_FACE_MASTER_ALL};
+                a->totals_window=(int)a->list.cursor;
+                a->face_view=twf[a->list.cursor&3]; a->mode=APP_FACE;
+            } else{a->face_view=UI_FACE_NEARBY_ONE;a->mode=APP_FACE;}
         }
+        return; }
+    if(a->mode==APP_FACE){ if(g->kind==G_LHOLD||g->kind==G_BOTH1)
+            a->mode=APP_NORMAL;
         return; }
     if(a->mode==APP_DAY_CLOSE){
         if(g->kind==G_RHOLD){babb_tray_close(a->core);a->day_closed=1;
@@ -199,6 +205,7 @@ ui_face app_current_face(const babb_app*a,int journal_ok,int log_full){
     case APP_DAY_CLOSE:return UI_FACE_CLOSE_DAY;
     case APP_LOCKED:return UI_FACE_DAY_CLOSED;
     case APP_REST_SELECT:return UI_FACE_REST_OR_BREAK;
+    case APP_FACE:return a->face_view;
     default:break;}
     if(a->running&&a->running_cls==BABB_REST)
         return UI_FACE_REST;

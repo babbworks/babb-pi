@@ -36,7 +36,7 @@ int main(void){
      ui_model m;ui_build(UI_FACE_BREAK,&core,&c2,0,&m);
      CHECK(strstr(m.lines[0],"SET "));CHECK(!strstr(m.lines[0],"SET FOR"));CHECK(strstr(m.lines[1],"LEFT"));
      c2.rest_elapsed_ms=18*60000;ui_build(UI_FACE_BREAK_OVER,&core,&c2,0,&m);
-     CHECK(strstr(m.lines[2],"OVER +"));}
+     CHECK(strstr(m.lines[1],"OVER +"));}
     /* punch + facet, code list recent-first, totals */
     {babb_app a;app_init(&a,&core);gesture g;memset(&g,0,sizeof g);
      g.kind=G_L1;g.tick_occ=0;g.tick_commit=0;app_gesture(&a,&g);
@@ -81,6 +81,32 @@ int main(void){
     CHECK(m.dense_rows[1].sym==1);CHECK(m.token==UI_TOKEN_PUNCHED);
     CHECK(SYM_LEARN[1]!=SYM_TEACH[1]); /* wedges opposite, no tray */
     CHECK(ICON_MENU[1]&&ICON_DAY_CLOSE[5]);}
+    /* audit 2026-12-29: geometry/width/hint budget, all faces */
+    {ui_model m;int f;for(f=1;f<=45;f++){unsigned i;
+        ui_build((ui_face)f,&core,&ctx,0,&m);
+        CHECK(strlen(m.hint)<=20);
+        CHECK(strcmp(m.hint+strlen(m.hint)-2,"ho")!=0||!strstr(m.hint,"R-ho"));
+        CHECK(m.n_rows<=(m.big[0]?2u:3u));
+        CHECK(strlen(m.header_time)<=5);
+        for(i=0;i<m.n_rows;i++){CHECK(strlen(m.rows[i].label)<=10);
+            CHECK(strlen(m.rows[i].value)<=9);}
+        for(i=0;i<m.n_dense;i++){CHECK(strlen(m.dense_rows[i].label)<=15);
+            CHECK(strlen(m.dense_rows[i].value)<=9);}
+        if(m.has_list)for(i=0;i<m.list.n;i++)
+            CHECK(strlen(m.list.items[i])<=15);
+        CHECK(m.icon>=0&&m.icon<IC_COUNT);}}
+    {ui_model m;ui_build(UI_FACE_COUNTING,&core,&ctx,0,&m);
+     CHECK(strstr(m.status,"RUN x"));CHECK(!strstr(m.rows[0].label,"RUNNING"));
+     ui_build(UI_FACE_MENU,&core,&ctx,0,&m);
+     CHECK(m.list.icons[0]==IC_TOTALS&&m.list.icons[3]==IC_DAY_CLOSE);}
+    /* wired faces: menu totals pick + codes read reach faces */
+    {babb_app a;app_init(&a,&core);gesture g;memset(&g,0,sizeof g);
+     babb_tray_close(&core);
+     g.kind=G_BOTH1;app_gesture(&a,&g);CHECK(a.mode==APP_MENU);
+     g.kind=G_RHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_TOTALS);
+     g.kind=G_RHOLD;app_gesture(&a,&g);
+     CHECK(a.mode==APP_FACE&&app_current_face(&a,1,0)==UI_FACE_TOTALS_TODAY);
+     g.kind=G_LHOLD;app_gesture(&a,&g);CHECK(a.mode==APP_NORMAL);}
     printf("ui: %d checks, %d failures\n",checks,fails);
     return fails?1:0;
 }

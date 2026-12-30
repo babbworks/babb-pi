@@ -14,7 +14,7 @@ extern "C" {
 #include "ui.h"
 typedef enum { APP_NORMAL=0, APP_REST_SELECT, APP_HOME, APP_LOCKED,
  APP_CODE_LIST, APP_GRID=APP_CODE_LIST, APP_MENU, APP_TOTALS,
- APP_SLEEP, APP_DAY_CLOSE, APP_NEARBY, APP_START } app_mode;
+ APP_SLEEP, APP_DAY_CLOSE, APP_NEARBY, APP_START, APP_FACE } app_mode;
 typedef struct {
     babb_core *core;
     uint32_t running;      /* current instance, 0 none */
@@ -26,7 +26,7 @@ typedef struct {
     babb_grid grid; /* legacy, superseded by code list (UI v5) */
     ui_list list; char codes[64][8]; unsigned n_codes;
     char selected_code[8]; int totals_window; int day_closed;
-    int sleeping; uint64_t sleep_since; int started;
+    int sleeping; uint64_t sleep_since; int started; ui_face face_view;
     /* Last anchor placement (journal mark, replay-restored).
      * wall_epoch_min 0 = never anchored. Estimate is only valid
      * in anchor_boot: monotonic ticks do not cross boots, and
