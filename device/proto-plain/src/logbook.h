@@ -1,0 +1,58 @@
+/* The plain screens over the real log. Every write is an intention to the core
+ * sequencer (babb_submit / babb_pump); screen state is a fold of what was
+ * written, never a second record. */
+#ifndef LOGBOOK_H
+#define LOGBOOK_H
+#include "babb.h"
+#include "plain.h"
+
+#define NAME_MAX_LEN 7 /* the mark's assoc field holds seven and a NUL */
+
+/* The opening, grouped as STREAM's four relations. The grouping is this
+ * device's way of walking it; in STREAM the terms form one genesis act. */
+typedef enum { G_IN = 1, G_IS, G_MAY, G_TO } lb_group;
+typedef enum {
+    T_BOUNDARY = 1, T_BOARD,                                  /* in  */
+    T_WORK, T_TEACH, T_LEARN, T_UNIT,                         /* is  */
+    T_ACTIONS, T_EXPIRY,                                      /* may */
+    T_PURPOSE, T_REASON, T_HORIZON, T_REVIEW, T_PACE, T_SUSPEND, /* to */
+    T_OPENED                                                  /* complete */
+} lb_term;
+typedef struct { uint8_t id, group; const char *value; } lb_opening;
+extern const lb_opening LB_OPENING[];
+extern const int LB_OPENING_N;
+
+/* SESSION act beyond the core's 0..3: one opening term. The mark's cite holds
+ * the term id and assoc its value. */
+#define LB_SESSION_TERM 6
+
+typedef enum { LB_EMPTY, LB_OPENING_NOW, LB_READY } lb_stage;
+
+typedef struct {
+    babb_core core;
+    plain p;          /* folded from core.marks, plus screen-only state */
+    uint32_t instance;/* the open stretch */
+    uint32_t begin_seq;
+} logbook;
+
+void lb_init(logbook *l, uint32_t boot_id, babb_storage storage);
+/* Recompute p from the marks, with times on this boot's millisecond clock. */
+void lb_fold(logbook *l);
+lb_stage lb_stage_of(const logbook *l);
+const char *lb_owner(const logbook *l);
+
+/* Genesis first (0 written, -1 refused), then the terms one at a time.
+ * lb_open_next returns the group just written, 0 when nothing is left, -1 if
+ * refused; lb_next_group says which group it would write. */
+int lb_genesis(logbook *l, const char *owner, uint64_t now);
+int lb_next_group(const logbook *l);
+int lb_open_next(logbook *l, uint64_t now);
+int lb_anchor(logbook *l, uint32_t utc_min, int tz_min, uint64_t now);
+
+/* 1 written, 0 nothing to write, -1 the sequencer refused (state unchanged). */
+int lb_press(logbook *l, plain_event ev, uint64_t now);
+int lb_tell(logbook *l, plain_end end, int minutes, uint64_t now);
+
+/* Wall time of a fold time, as local minutes of the day; -1 if unknown. */
+int lb_clock(const logbook *l, int64_t ms);
+#endif

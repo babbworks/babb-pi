@@ -1,0 +1,219 @@
+#include "logbook.h"
+#include <string.h>
+
+/* A time from an earlier boot with no anchor: ordered, but not placeable. */
+#define UNKNOWN_BASE (INT64_MIN / 4)
+#define IS_UNKNOWN(t) ((t) < INT64_MIN / 8)
+
+const lb_opening LB_OPENING[] = {
+    {T_BOUNDARY, G_IN, "SELF"},  {T_BOARD, G_IN, "TQT"},
+    {T_WORK, G_IS, "WORK"},      {T_TEACH, G_IS, "TEACH"},
+    {T_LEARN, G_IS, "LEARN"},    {T_UNIT, G_IS, "HOURS"},
+    {T_ACTIONS, G_MAY, "ALL"},   {T_EXPIRY, G_MAY, "NOEND"},
+    {T_PURPOSE, G_TO, "OWNTIME"},{T_REASON, G_TO, "SERVES"},
+    {T_HORIZON, G_TO, "REVIEW"}, {T_REVIEW, G_TO, "1YEAR"},
+    {T_PACE, G_TO, "SLOW"},      {T_SUSPEND, G_TO, "HOLDING"},
+    {T_OPENED, G_TO, "OPEN"},
+};
+const int LB_OPENING_N = sizeof LB_OPENING / sizeof LB_OPENING[0];
+
+static const uint8_t CLS[K_COUNT] = { BABB_WORK, BABB_TEACH, BABB_LEARN };
+
+static plain_kind kind_of(uint8_t cls) {
+    return cls == BABB_TEACH ? K_TEACH : cls == BABB_LEARN ? K_LEARN : K_WORK;
+}
+
+void lb_init(logbook *l, uint32_t boot_id, babb_storage storage) {
+    memset(l, 0, sizeof *l);
+    babb_init(&l->core, boot_id, storage);
+}
+
+static const babb_mark *anchor_of(const logbook *l, uint32_t boot) {
+    for (size_t i = l->core.n_marks; i-- > 0;)
+        if (l->core.marks[i].phase == BABB_ANCHOR && l->core.marks[i].boot_id == boot)
+            return &l->core.marks[i];
+    return NULL;
+}
+
+/* A mark's entry time on this boot's clock. */
+static int64_t when(const logbook *l, const babb_mark *m) {
+    if (m->boot_id == l->core.boot_id) return (int64_t)m->tick_occ;
+    const babb_mark *then = anchor_of(l, m->boot_id);
+    const babb_mark *now = anchor_of(l, l->core.boot_id);
+    if (!then || !now) return UNKNOWN_BASE + (int64_t)m->seq;
+    int64_t utc_ms = (int64_t)then->wall_epoch_min * 60000
+                     + ((int64_t)m->tick_occ - (int64_t)then->tick_occ);
+    return (int64_t)now->tick_occ + utc_ms - (int64_t)now->wall_epoch_min * 60000;
+}
+
+void lb_fold(logbook *l) {
+    plain *p = &l->p, keep = *p;
+    memset(p, 0, sizeof *p);
+    p->kind = keep.kind; p->chosen = keep.chosen; p->held = keep.held;
+    l->instance = l->begin_seq = 0;
+    for (size_t i = 0; i < l->core.n_marks; i++) {
+        const babb_mark *m = &l->core.marks[i];
+        if (m->phase == BABB_SESSION || m->phase == BABB_ANCHOR) continue;
+        int told = m->stratum == BABB_REPORTED;
+        /* told marks: tick is when it was said, provided_min how long ago */
+        int64_t t = when(l, m) - (told ? (int64_t)m->provided_min * 60000 : 0);
+        if (m->phase == BABB_BEGIN) {
+            if (p->ended) { p->floor_ms = p->end_ms; p->has_floor = 1; }
+            p->ended = 0; p->end_told = 0;
+            p->state = ST_IN;
+            p->start_ms = p->last_ms = t; p->start_told = told;
+            l->instance = m->instance; l->begin_seq = m->seq;
+            if (p->state != ST_OUT) p->kind = kind_of(m->cls);
+        } else if (m->phase == BABB_SUSPEND) {
+            p->state = ST_PAUSED; p->pause_ms = p->last_ms = t;
+        } else if (m->phase == BABB_RESUME) {
+            p->state = ST_IN; p->last_ms = t;
+        } else if (m->phase == BABB_END || m->phase == BABB_DISPOSITION) {
+            p->state = ST_OUT; p->end_ms = t; p->end_told = told; p->ended = 1;
+            l->instance = 0;
+        } else if (m->phase == BABB_FACET && m->cite == l->begin_seq) {
+            int64_t back = (int64_t)m->provided_min * 60000;
+            if (p->last_ms == p->start_ms) p->last_ms -= back;
+            p->start_ms -= back; p->start_told = 1;
+        }
+    }
+}
+
+static int has_term(const logbook *l, uint32_t id) {
+    for (size_t i = 0; i < l->core.n_marks; i++) {
+        const babb_mark *m = &l->core.marks[i];
+        if (m->phase == BABB_SESSION && m->provided_min == LB_SESSION_TERM && m->cite == id)
+            return 1;
+    }
+    return 0;
+}
+
+static int born(const logbook *l) {
+    for (size_t i = 0; i < l->core.n_marks; i++)
+        if (l->core.marks[i].phase == BABB_SESSION
+            && l->core.marks[i].provided_min == BABB_SESSION_GENESIS)
+            return 1;
+    return 0;
+}
+
+lb_stage lb_stage_of(const logbook *l) {
+    return !born(l) ? LB_EMPTY : has_term(l, T_OPENED) ? LB_READY : LB_OPENING_NOW;
+}
+
+const char *lb_owner(const logbook *l) {
+    for (size_t i = 0; i < l->core.n_marks; i++)
+        if (l->core.marks[i].phase == BABB_SESSION
+            && l->core.marks[i].provided_min == BABB_SESSION_GENESIS)
+            return l->core.marks[i].assoc;
+    return "";
+}
+
+/* The one door: submit to the sequencer and pump. */
+static int put(logbook *l, babb_lane lane, const babb_mark *m, uint64_t now) {
+    if (babb_submit_at(&l->core, lane, m, now)) return -1;
+    return babb_pump(&l->core, now) == 1 ? 0 : -1;
+}
+
+static babb_mark blank(babb_phase phase, uint64_t now) {
+    babb_mark m;
+    memset(&m, 0, sizeof m);
+    m.phase = (uint8_t)phase; m.stratum = BABB_ENACTED; m.tick_occ = now;
+    return m;
+}
+
+static int session(logbook *l, uint16_t act, uint32_t term, const char *text,
+                   uint64_t now) {
+    babb_mark m = blank(BABB_SESSION, now);
+    m.provided_min = act; m.cite = term;
+    strncpy(m.assoc, text, sizeof m.assoc - 1);
+    return put(l, LANE_DISPOSITION, &m, now);
+}
+
+int lb_genesis(logbook *l, const char *owner, uint64_t now) {
+    if (l->core.n_marks || !owner[0]) return -1; /* birth once, and named */
+    return session(l, BABB_SESSION_GENESIS, 0, owner, now);
+}
+
+static const lb_opening *next_term(const logbook *l) {
+    if (born(l))
+        for (int i = 0; i < LB_OPENING_N; i++)
+            if (!has_term(l, LB_OPENING[i].id)) return &LB_OPENING[i];
+    return NULL;
+}
+
+int lb_next_group(const logbook *l) {
+    const lb_opening *t = next_term(l);
+    return t ? t->group : 0;
+}
+
+int lb_open_next(logbook *l, uint64_t now) {
+    const lb_opening *t = next_term(l);
+    if (!t) return born(l) ? 0 : -1;
+    return session(l, LB_SESSION_TERM, t->id, t->value, now) ? -1 : t->group;
+}
+
+int lb_anchor(logbook *l, uint32_t utc_min, int tz_min, uint64_t now) {
+    if (lb_stage_of(l) == LB_EMPTY) return -1; /* genesis comes first */
+    babb_mark m = blank(BABB_ANCHOR, now);
+    m.wall_epoch_min = utc_min; m.tz_offset_min = (int16_t)tz_min;
+    if (put(l, LANE_ANCHOR, &m, now)) return -1;
+    lb_fold(l);
+    return 0;
+}
+
+/* Write what the trial run of the plain logic said should happen. */
+static int write_intent(logbook *l, const plain *trial, int minutes, uint64_t now) {
+    const plain_mark *want = &trial->marks[0];
+    int wrote = -1;
+    if (!want->told) {
+        switch (want->verb) {
+        case M_IN:
+            wrote = babb_punch_begin(&l->core, (babb_class)CLS[want->kind], now, now) ? 0 : -1;
+            break;
+        case M_OUT: wrote = babb_punch_end(&l->core, l->instance, now, now); break;
+        case M_PAUSE: wrote = babb_suspend(&l->core, l->instance, now, now); break;
+        case M_RESUME: wrote = babb_resume(&l->core, l->instance, now, now); break;
+        default: break;
+        }
+    } else {
+        babb_phase ph = want->verb == M_IN ? BABB_BEGIN
+                        : want->verb == M_OUT ? BABB_DISPOSITION : BABB_FACET;
+        babb_mark m = blank(ph, now);
+        m.stratum = BABB_REPORTED; m.provided_min = (uint16_t)minutes;
+        m.cls = CLS[want->kind];
+        m.instance = ph == BABB_BEGIN ? l->core.next_instance++ : l->instance;
+        if (ph == BABB_FACET) m.cite = l->begin_seq;
+        wrote = put(l, ph == BABB_BEGIN ? LANE_BOUNDARY : LANE_DISPOSITION, &m, now);
+    }
+    return wrote;
+}
+
+static int commit(logbook *l, plain *trial, int minutes, uint64_t now) {
+    if (trial->count && write_intent(l, trial, minutes, now)) return -1;
+    int wrote = trial->count != 0;
+    l->p.kind = trial->kind; l->p.chosen = trial->chosen; l->p.held = trial->held;
+    if (wrote) lb_fold(l);
+    return wrote;
+}
+
+int lb_press(logbook *l, plain_event ev, uint64_t now) {
+    plain trial = l->p;
+    trial.count = 0;
+    plain_press(&trial, ev, (int64_t)now);
+    return commit(l, &trial, 0, now);
+}
+
+int lb_tell(logbook *l, plain_end end, int minutes, uint64_t now) {
+    plain trial = l->p;
+    trial.count = 0;
+    if (!plain_tell(&trial, end, minutes, (int64_t)now)) return 0;
+    return commit(l, &trial, minutes, now);
+}
+
+int lb_clock(const logbook *l, int64_t ms) {
+    const babb_mark *a = anchor_of(l, l->core.boot_id);
+    if (!a || IS_UNKNOWN(ms)) return -1;
+    int64_t utc_ms = (int64_t)a->wall_epoch_min * 60000 + (ms - (int64_t)a->tick_occ);
+    int64_t local = utc_ms / 60000 + a->tz_offset_min;
+    return (int)(((local % 1440) + 1440) % 1440);
+}

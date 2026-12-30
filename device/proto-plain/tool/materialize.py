@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Turn the device's marks into STREAM acts and judge them with the reference
+kernel. Exploration, not conformance.
+
+Usage: materialize.py <stream>/design/gen-spec-2-reference-pack/conformance [dump]
+The dump is the device's `m` output; without one it is read from the device.
+"""
+import re
+import sys
+
+sys.dont_write_bytecode = True  # leave the STREAM checkout untouched
+sys.path.insert(0, sys.argv[1])
+from stream_kernel.kernel import OPEN, Act, Kernel, Phase, Scope, Stratum  # noqa: E402
+
+PORT = ('/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_'
+        'F4:12:FA:59:DD:58-if00')
+MARK = re.compile(r"MARK seq=(\d+) boot=(\d+) phase=(\d+) stratum=(\d+) cls=(\d+) "
+                  r"tick=(\d+) min=(\d+) wall=(\d+) inst=(\d+) cite=(\d+) '(.*)'")
+KEYS = "seq boot phase stratum cls tick min wall inst cite".split()
+BEGIN, END, SUSPEND, RESUME, FACET, DISPOSITION, ANCHOR, SESSION = 0, 1, 2, 3, 4, 6, 7, 8
+CLS = {0: "work", 1: "learn", 2: "teach"}
+ROOT, DEVICE = "babb", "tqt"
+
+
+def read_device():
+    import time
+    import serial
+    s = serial.Serial()
+    s.port, s.baudrate, s.timeout, s.dtr, s.rts = PORT, 115200, 3, False, False
+    s.open()
+    time.sleep(4)
+    s.reset_input_buffer()
+    s.write(b'm')
+    out = []
+    while True:
+        line = s.readline().decode(errors='replace')
+        if not line or line.strip() == 'END':
+            return ''.join(out)
+        out.append(line)
+
+
+def parse(text):
+    marks = []
+    for line in text.splitlines():
+        found = MARK.search(line)
+        if found:
+            mark = dict(zip(KEYS, map(int, found.groups()[:-1])))
+            mark["assoc"] = found.group(11)
+            marks.append(mark)
+    return marks
+
+
+def opening(marks):
+    """The genesis act's data, from the terms the device recorded. A missing
+    term raises: nothing is filled in."""
+    owner = next(m["assoc"] for m in marks if m["phase"] == SESSION and m["min"] == 0)
+    term = {m["cite"]: m["assoc"] for m in marks if m["phase"] == SESSION and m["min"] == 6}
+    need = lambda i, code, meaning: meaning if term[i] == code else sys.exit(f"term {i}: {term[i]!r}")
+    need(1, "SELF", None)
+    units = {term[i].lower(): need(6, "HOURS", "h") for i in (3, 4, 5)}
+    data = {
+        "owner": owner,
+        "units": units,
+        "purpose": need(9, "OWNTIME", "own-time"),
+        "reason_relation": need(10, "SERVES", "serves"),
+        "horizon": need(11, "REVIEW", "standing-with-review"),
+        "review_point": need(12, "1YEAR", "one year after genesis"),
+        "horizon_deadline": OPEN,
+        "pace": need(13, "SLOW", "slow"),
+        # spec 4.2 says suspend-while-holding; the reference kernel takes only "holding"
+        "suspension_mode": need(14, "HOLDING", "holding"),
+        "owner_grant": {
+            "actions": need(7, "ALL", {OPEN}),
+            "placement": OPEN,
+            "scope": Scope(OPEN, OPEN, ROOT, OPEN, need(8, "NOEND", OPEN))},
+    }
+    need(15, "OPEN", None)
+    return owner, data
+
+
+def acts(marks):
+    """(mark seq, description, Act) in the order written."""
+    owner, data = opening(marks)
+    yield 1, "genesis: open the root board", Act("genesis", owner, ROOT, data=data)
+    board = dict(data)  # same terms; the grant is bounded by this board
+    board["owner_grant"] = {**data["owner_grant"],
+                            "scope": Scope(OPEN, OPEN, DEVICE, OPEN, OPEN)}
+    yield 1, "initiate: this device's board", Act(
+        "initiate", owner, DEVICE, data={**board, "parent": ROOT})
+    kind = "work"
+    for m in marks:
+        phase = m["phase"]
+        if phase not in (BEGIN, END, SUSPEND, RESUME, FACET, DISPOSITION):
+            continue
+        told = m["stratum"] == 1
+        if phase == BEGIN:
+            kind = CLS[m["cls"]]
+        verb = 33 if phase == SUSPEND else 32
+        if told:
+            verb += 64  # the reported twin
+        shape = {BEGIN: Phase.BEGIN, END: Phase.END, DISPOSITION: Phase.END}.get(phase, Phase.INSTANT)
+        said = {"tick": m["tick"] // 1000, **({"minutes_earlier": m["min"]} if told else {})}
+        yield m["seq"], f"{'told' if told else 'punched'} {kind} position {verb} {shape.name.lower()}", Act(
+            "act", owner, DEVICE, verb=verb, phase=shape,
+            stratum=Stratum.REPORTED if told else Stratum.ENACTED,
+            # one place for every stretch: a new "o" each time refuses 703
+            roles={"s": owner, "o": "own-time", "k": kind,
+                   "m": {"type": "void"}, **({"src": "owner"} if told else {})},
+            data=said)
+
+
+def main():
+    text = open(sys.argv[2]).read() if len(sys.argv) > 2 else read_device()
+    marks = parse(text)
+    if not any(m["phase"] == SESSION and m["cite"] == 15 for m in marks):
+        sys.exit("the opening is not complete on this log")
+    kernel, refused = Kernel(), 0
+    for seq, what, act in acts(marks):
+        verdict = kernel.apply(act)
+        if not verdict.accepted:
+            refused += 1
+        print(f"  mark {seq:3}  {'accepted' if verdict.accepted else f'REFUSED {verdict.code}'}  {what}")
+    print(f"history digest {kernel.history_digest()}")
+    print(f"effect digest  {kernel.effect_digest()}")
+    print(f"refused: {refused}")
+
+
+if __name__ == "__main__":
+    main()
