@@ -601,12 +601,6 @@ static void draw_log() {
         tab("PAUSE", 0); tab("OUT", 1);
     } else if (!done) {
         tab("IN", 0); tab(KIND_TAB[p.kind], 1);
-        if (p.kind != K_WORK) { /* the word wears its kind's colour */
-            const char *w = KIND_TAB[p.kind];
-            for (int i = 0; w[i]; i++)
-                letter(128 - ((int)strlen(w) * 12 - 2) - 4 + i * 12, 110, w[i],
-                       p.kind == K_TEACH ? PURPLE_ : BLUE_);
-        }
     }
 }
 
