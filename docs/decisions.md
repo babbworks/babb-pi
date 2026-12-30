@@ -380,6 +380,69 @@ language to suit tradesmen and farmers; CLS/EVENT/INST/FACET
 rejected as user vocabulary.
 Status: **owner decision.**
 
+### D-39 — A self-directed punch is enacted; confirmation is not the default
+
+Date: 2026-12-29. Owner words: "if a punch isnt enacted and it's a report, then
+we rely on additional confriamtion for it be pronounced as encated. that may
+have viable sceanrios but can't be the default because a self employed or self
+directed perosn needs nobody elses's confriamtion." Their own confirmation may
+come at punch out or later, for the scenarios that need it. Status: **owner
+decision.**
+
+---
+
+### D-40 — Switching stops; pause only to return
+
+Date: 2026-12-29. Owner words: "yes, stopped when switching, pause only when I
+mean to return." Status: **owner decision.**
+
+---
+
+### D-41 — A plain rest pauses; its length is measured to the return
+
+Date: 2026-12-29. Owner words: "a plain rest with no time provided pauses our
+work by default and the next timestamp for resuming work would enable
+measurement of rest length." Status: **owner decision.**
+
+---
+
+### D-42 — Hold screen: both buttons held opens to the state mark
+
+Date: 2026-12-29. Owner words: "hold screen is okay we already had that, can be
+very simple, pressing and holding both buttons would make punching in possible,
+so holding both buttons would lead to the empty circle." Status: **owner
+decision.**
+
+---
+
+### D-43 — The two-dot mark is the direction for the plain screens
+
+Date: 2026-12-30. Two touching dots: both empty is out, left filled is clocked in,
+both filled is a full punched in and out record. Owner words: "this i'm affimring
+as a very good direction, we are really getting into primitive essence of things."
+Status: **owner decision** on the direction; details are under study in
+`proposals/ui-extension.md`.
+
+---
+
+### D-44 — A confirmed told time keeps its core
+
+Date: 2026-12-30. A time told later is drawn as a ring with a core, and stays that
+way after confirmation, so the record shows it was not punched at the time. Owner
+words: "keep the core on confirmed told times". Status: **owner decision.**
+
+---
+
+### D-45 — Real initiation: owner name on the device, no PIN yet
+
+Date: 2026-12-30. The log is started on the device through a genesis ceremony with
+the owner's name picked letter by letter, shapes unfolding to the ready state, and
+writes through the sequencer. No PIN is created or set; the name and a PIN imply a
+later profile tool. Owner words: "i want real initaition of a log, real installation
+and true sequencing"; "for now we'll keep a pin not created or set". Owner also:
+"new logs and journals are fine at this point we can iterate fast". Status: **owner
+decision.** The name is held in the genesis mark (seven characters).
+
 ---
 
 ## Retired / Superseded

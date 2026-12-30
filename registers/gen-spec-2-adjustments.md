@@ -65,3 +65,12 @@ Classes: **EXT** extension (standard silent, Babb needs it),
 - GS2-030 EXT coordinator contract: single-writer sequencer, occurrence latch, atomic batch, stub-first crash rule.
 - GS2-031 AMB PAUSE encoding SUSPEND/RESUME vs end+begin (D-25 chose suspend).
 - GS2-032 AMB BREAK sanction claim at punch (D-27).
+
+## GS2-033..035 (2026-12-29 worked-day probe)
+
+Probe: `docs/proposals/worked-day-stream-probe.py`, run against the reference
+pack kernel at STREAM `main` e3bdc6e. Nothing filed with STREAM.
+
+- GS2-033 GAP enacted/reported tag not checked on `begin`/`end`: spec §1.6 clause 5 requires stored F/stratum to match the position in every stratum, but the kernel accepted enacted `begin`/`end` of `ACT` (c96, reported position) while refusing the same as an instant (500). Proposed home: STREAM issue with vectors; Babb punches at c32 and does not rely on it.
+- GS2-034 GAP confirmation rule not enforced: spec §6.2 lets a report cross only by an enacted act with adjust + reason, once; the kernel accepted a second confirmation of the same report, and a citation with neither adjust nor reason. Proposed home: STREAM issue with vectors; Babb enforces once-only and reason itself until fixed.
+- GS2-035 GAP reference pack freeze record out of date (document, not kernel): the status block in `FREEZE.md` gives 1929 lines, SHA-256 `799f9d67…`; `spec/gen-spec-2.md` is 1949 lines, `6153a85a…`, which `MANIFEST.sha256` matches. Proposed home: STREAM housekeeping sweep, with GS2-017.
