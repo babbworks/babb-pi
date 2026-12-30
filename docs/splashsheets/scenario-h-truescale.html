@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Babb — Scenario H true-scale (128×128)</title>
+<style>
+ body{background:#111;color:#ddd;font-family:system-ui,sans-serif;margin:24px;max-width:1100px}
+ h1{font-size:20px} h2{font-size:16px;margin-top:28px}
+ p,li{font-size:14px;line-height:1.5;color:#bbb}
+ .controls{margin:16px 0;font-size:14px}
+ button{background:#222;color:#ddd;border:1px solid #555;padding:6px 12px;margin-right:6px;cursor:pointer}
+ button.on{background:#2a5;color:#000}
+ .grid{display:flex;flex-wrap:wrap;gap:28px}
+ .face{text-align:center}
+ .face .cap{font-size:13px;color:#9c9;margin-top:8px;max-width:400px}
+ .screen{position:relative;margin:0 auto;background:#000;border:1px solid #444}
+ canvas{display:block;image-rendering:pixelated;width:384px;height:384px}
+ .pxgrid{position:absolute;inset:0;pointer-events:none;display:none;
+   background-image:linear-gradient(to right,rgba(0,255,180,.18) 1px,transparent 1px),
+                    linear-gradient(to bottom,rgba(0,255,180,.18) 1px,transparent 1px);
+   background-size:3px 3px}
+ table{border-collapse:collapse;font-size:14px}
+ td,th{border:1px solid #444;padding:5px 10px;text-align:left}
+ code{color:#9c9}
+</style></head><body>
+<h1>Babb — Scenario H, true-scale</h1>
+<p>Every face below is drawn on an exact <b>128×128 pixel</b> canvas — the T-QT Pro's
+real budget (15.2064&nbsp;mm active area, ≈0.119&nbsp;mm per pixel) — and enlarged only by
+integer nearest-neighbour scaling. Nothing is drawn at Apple Watch resolution and shrunk.
+This sheet answers OBS-004 (2026-12-29): UI v5 on device was working but crowded and not
+the lines-based design the v5 splashsheet promised, because the splashsheet was composed
+at a larger effective resolution than the device has.</p>
+
+<div class="controls">
+ Scale:
+ <button data-s="1">1× (128px)</button><button data-s="2">2×</button>
+ <button data-s="3" class="on">3×</button><button data-s="4">4×</button>
+ <button data-s="phys">physical ≈15.2mm</button>
+ <button id="gridbtn">pixel grid</button>
+</div>
+<p>“Physical” sets the CSS width to 15.2064mm — approximately the real glass size on a
+correctly calibrated display; hold the device next to it. At 1× on a typical desktop
+monitor the face is still roughly twice real size.</p>
+
+<div class="grid" id="faces"></div>
+
+<h2>The real budget</h2>
+<table>
+<tr><th>TFT_eSPI font</th><th>Height</th><th>On glass</th><th>Char width*</th><th>Chars per 128px line</th><th>Use</th></tr>
+<tr><td>Font 1 (GLCD)</td><td>8px</td><td>≈0.95mm</td><td>6px fixed</td><td>21</td><td>hints only — too small for reading at arm's length</td></tr>
+<tr><td>Font 2</td><td>16px</td><td>≈1.9mm</td><td>≈10px</td><td>≈12</td><td>state, NOW, rows, lists — the workhorse</td></tr>
+<tr><td>Font 4</td><td>26px</td><td>≈3.1mm</td><td>≈15px (digits narrower)</td><td>≈8</td><td>one big number per face, nothing else</td></tr>
+</table>
+<p>*Fonts 2 and 4 are proportional; widths here are planning averages, and this sheet
+draws monospace approximations scaled to those averages. Exact glyph widths must be
+checked with <code>tft.textWidth()</code> on device before any string is trusted to fit.</p>
+
+<h2>Design rules that follow from the budget</h2>
+<ul>
+<li><b>One big number, at most three rows, one hint.</b> UI v5 allowed 7 lines + list +
+hint on one face; that is the crowding Morgen saw. A face is: header row, rule, big
+number, ≤3 label/value rows, rule, hint.</li>
+<li><b>Header is state + time and nothing else.</b> Font 2: state word ≤7 chars plus
+<code>19:08</code> fits 128px; “COUNTING” + time does not, so the counting state word is
+<b>WORK</b>. NOW stays always-visible, as agreed, but as the bare time in the header —
+the word NOW costs 30px the device does not have.</li>
+<li><b>SELECTED leaves the header.</b> The selected code appears as a row
+(<code>CODE&nbsp;&nbsp;A-104</code>) on faces where it matters, not as a permanent second
+header line on every face.</li>
+<li><b>Lists show 4 items</b> in font 2 (4×18px rows), not a scrolling wall. Cursor is a
+filled row, readable at a glance.</li>
+<li><b>Lines, literally:</b> hairline rules separate header / number / rows / hint — the
+ledger look — instead of boxed icons and colour edges competing for pixels. One accent
+colour per face, used for the state word and cursor only.</li>
+<li><b>Hints in font 1, ≤20 chars,</b> one line, bottom. If a gesture needs more words
+than that, the gesture is wrong.</li>
+</ul>
+
+<h2>What changed from v5 faces</h2>
+<ul>
+<li>Home: today's WORK total is the big number; RELATED and HELD are rows; last punch
+and punch count move to totals/menu depth.</li>
+<li>Counting: elapsed big; code and lap rows; running-count and tag state only appear
+when they are non-default (a second running instance or a waiting tag replaces the lap
+row — never a fourth row).</li>
+<li>Totals: four label/value rows maximum per view; code/tag/combo views page with R.</li>
+<li>Sleep: time, date, and the one running thing. Nothing else earns pixels while asleep.</li>
+<li>Lock/day-closed: day WORK total big, HELD and punch count rows, reopen hint.</li>
+</ul>
+
+<h2>Open questions</h2>
+<ul>
+<li>Is font 2 (1.9mm) readable enough outdoors/at arm's length, or do rows need font 4
+with only 2 rows per face? Only the device in hand answers this.</li>
+<li>State word WORK vs COUNTING — WORK fits; does it read as state or as a punch prompt?</li>
+<li>Rest face: elapsed big with LEFT row, or LEFT big (countdown) with elapsed row?</li>
+<li>Does the accent colour survive sunlight, or should state be plain white with colour
+reserved for faults (NO LOG / LOG FULL / OVER)?</li>
+</ul>
+
+<p>Source: OBS-004, registers/observations.md. Firmware drawing today:
+<code>device/firmware/src/main.cpp</code> (state font 2, NOW/SELECTED/lines font 1, big
+font 4, lists font 2, up to 7 lines). No code changed by this sheet.</p>
+
+<script>
+const F={1:{h:8,cw:6},2:{h:16,cw:10},4:{h:26,cw:15}};
+const W='#f2f2f2',DIM='#8a8a8a',RULE='#3a3a3a';
+function text(c,s,x,y,f,col,align){
+  c.save();c.fillStyle=col;c.font='20px monospace';c.textBaseline='alphabetic';
+  const nat=c.measureText(s).width, tw=s.length*F[f].cw;
+  let sx=x; if(align==='r')sx=x-tw; if(align==='c')sx=x-tw/2;
+  c.translate(sx,y);c.scale(tw/nat,F[f].h/20);c.fillText(s,0,16);c.restore();
+}
+function rule(c,y){c.fillStyle=RULE;c.fillRect(4,y,120,1);}
+function header(c,state,time,accent){
+  text(c,state,4,2,2,accent); text(c,time,124,2,2,W,'r'); rule(c,20);
+}
+function hint(c,s){rule(c,112);text(c,s,64,116,1,DIM,'c');}
+function row(c,label,val,y,accent){
+  text(c,label,4,y,2,DIM); text(c,val,124,y,2,W,'r');
+}
+function big(c,s,y,col){text(c,s,64,y,4,col||W,'c');}
+function list(c,items,cursor,accent){
+  items.forEach((it,i)=>{const y=26+i*20;
+    if(i===cursor){c.fillStyle=accent;c.fillRect(2,y-2,124,19);
+      text(c,it,8,y,2,'#000');}
+    else text(c,it,8,y,2,W);});
+}
+const faces=[
+ ['Home','READY + time header; today WORK big; two rows; one hint.','#7fd08a',c=>{
+   header(c,'READY','19:08','#7fd08a');
+   text(c,'WORK TODAY',64,26,1,DIM,'c'); big(c,'5:12',38);
+   row(c,'RELATED','0:48',72); row(c,'HELD','0:20',92);
+   hint(c,'L start   both menu');}],
+ ['Counting','State word WORK (COUNTING + time overflows). Elapsed big, code + lap rows.','#7fd08a',c=>{
+   header(c,'WORK','19:08','#7fd08a'); big(c,'1:24:36',34);
+   row(c,'CODE','A-104',72); row(c,'LAP','12:04',92);
+   hint(c,'L lap   R pause');}],
+ ['Held','Held elapsed big; what is held and since when.','#e0b34c',c=>{
+   header(c,'HELD','19:08','#e0b34c'); big(c,'0:20:14',34,'#e0b34c');
+   row(c,'WORK','A-104',72); row(c,'SINCE','18:48',92);
+   hint(c,'R resume');}],
+ ['Rest','Elapsed big, LEFT row. OVER replaces LEFT in red when past set time.','#6cb4e0',c=>{
+   header(c,'REST','19:08','#6cb4e0'); big(c,'12:04',34);
+   row(c,'SET FOR','30:00',72); row(c,'LEFT','17:56',92);
+   hint(c,'R end rest');}],
+ ['Menu','Four items, filled cursor row. No icons — words fit, icons cost pixels.','#7fd08a',c=>{
+   header(c,'MENU','19:08','#7fd08a');
+   list(c,['TOTALS','PICK CODE','NEARBY','CLOSE DAY'],0,'#7fd08a');
+   hint(c,'R next   R-hold pick');}],
+ ['Totals (today)','Four rows max; R pages to by-code / by-tag / master views.','#7fd08a',c=>{
+   header(c,'TOTALS','19:08','#7fd08a');
+   row(c,'WORK','5:12',28); row(c,'RELATED','0:48',48);
+   row(c,'HELD','0:20',68); row(c,'REST','0:30',88);
+   hint(c,'TODAY   R next view');}],
+ ['Pick code','Recent-first, none first, new last. Four visible.','#7fd08a',c=>{
+   header(c,'CODE','19:08','#7fd08a');
+   list(c,['-- none --','A-104','B-22','new...'],1,'#7fd08a');
+   hint(c,'R next   R-hold pick');}],
+ ['Sleep (running)','Time, date, the one running thing. Wake press consumed.','#8a8a8a',c=>{
+   big(c,'19:08',30); text(c,'TUE 29 DEC',64,64,2,DIM,'c');
+   text(c,'WORK 1:24',64,88,2,'#7fd08a','c');}],
+ ['Locked / day closed','Day total big; held + punches rows; reopen is a mark, never deletion.','#e0b34c',c=>{
+   header(c,'LOCKED','19:08','#e0b34c');
+   text(c,'WORK TODAY',64,26,1,DIM,'c'); big(c,'5:12',38);
+   row(c,'HELD','0:20',72); row(c,'PUNCHES','14',92);
+   hint(c,'both-hold reopen');}],
+];
+const host=document.getElementById('faces');
+faces.forEach(([name,cap,accent,draw])=>{
+  const d=document.createElement('div');d.className='face';
+  d.innerHTML=`<div class="screen"><canvas width="128" height="128"></canvas>
+    <div class="pxgrid"></div></div><div class="cap"><b>${name}</b> — ${cap}</div>`;
+  host.appendChild(d);
+  const c=d.querySelector('canvas').getContext('2d');
+  c.fillStyle='#000';c.fillRect(0,0,128,128);draw(c);
+});
+function setScale(s){
+  document.querySelectorAll('canvas').forEach(cv=>{
+    if(s==='phys'){cv.style.width='15.2064mm';cv.style.height='15.2064mm';}
+    else{cv.style.width=(128*s)+'px';cv.style.height=(128*s)+'px';}});
+  document.querySelectorAll('.pxgrid').forEach(g=>{
+    g.style.backgroundSize=(s==='phys'?0.119:s)+'px '+(s==='phys'?'mm':'px');});
+  document.querySelectorAll('[data-s]').forEach(b=>
+    b.classList.toggle('on',b.dataset.s==String(s)));
+}
+document.querySelectorAll('[data-s]').forEach(b=>
+  b.onclick=()=>setScale(b.dataset.s==='phys'?'phys':+b.dataset.s));
+document.getElementById('gridbtn').onclick=e=>{
+  const on=e.target.classList.toggle('on');
+  document.querySelectorAll('.pxgrid').forEach(g=>g.style.display=on?'block':'none');};
+</script>
+</body></html>

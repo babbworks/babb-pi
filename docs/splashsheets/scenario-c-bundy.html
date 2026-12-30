@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Babb PI — Scenario C · Bundy Time-Card</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4f0;color:#111;font-family:Helvetica,Arial,sans-serif}
+header{padding:28px 36px 10px;border-bottom:4px solid #111}
+h1{margin:0;font-size:30px;letter-spacing:.02em;text-transform:uppercase}
+.sub{margin-top:6px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#444}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:26px;padding:30px 36px}
+.card{text-align:center}
+.face{position:relative;width:192px;height:192px;margin:0 auto 22px;border-radius:10px;
+ box-shadow:0 0 0 6px #222,0 8px 22px rgba(0,0,0,.25);overflow:hidden}
+.btn{position:absolute;bottom:-16px;width:38px;height:13px;border-radius:0 0 7px 7px;z-index:5;
+ background:#2b2b2b;color:#ddd;border:1.5px solid #555;border-top:none;
+ font-size:9px;line-height:12px;letter-spacing:.15em;text-align:center}
+.btn-l{left:16px}.btn-r{right:16px}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;margin:16px 0 4px}
+.cap{font-size:12.5px;color:#444;line-height:1.45;max-width:215px;margin:0 auto}
+.tag{display:inline-block;border:1.5px solid #111;padding:1px 7px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin-top:7px}
+footer{padding:6px 36px 30px;font-size:12px;color:#555;border-top:1px solid #ccc;line-height:1.6}
+
+.face{background:#f3ead2;color:#26324a;font-family:"Courier New",monospace;text-align:left;
+ background-image:repeating-linear-gradient(#f3ead2 0 21px,#b9c4d8 21px 22px);padding:10px 10px 10px 26px}
+.face:before{content:"";position:absolute;left:12px;top:0;bottom:0;border-left:1.5px solid #c96a5e}
+.holes{position:absolute;left:4px;top:14px;font-size:9px;line-height:22px;color:#8a7f5c}
+.cardhead{font-size:10px;letter-spacing:.18em;border-bottom:2px solid #26324a;padding-bottom:3px;display:flex;justify-content:space-between}
+.stamp{font-size:19px;font-weight:bold;color:#7a2e2e;transform:rotate(-2deg);margin:7px 0 2px;letter-spacing:.04em}
+.row{display:flex;justify-content:space-between;font-size:11.5px;line-height:22px}
+.row b{color:#7a2e2e}.dim{color:#6d7690}.sel{background:#26324a;color:#f3ead2;padding:0 4px}
+.total{border-top:2px double #26324a;margin-top:2px;font-weight:bold}
+.bad{color:#a11;font-weight:bold}.warn{color:#9a6200;font-weight:bold}
+</style></head><body>
+<header><h1>Babb Personal Intelligence</h1>
+<div class="sub">Scenario C · Bundy Time-Card · T-QT Pro · 2026-12-29 · Square 128×128 · active area 15.2064×15.2064 mm · 0.85″ diagonal · buttons bottom L/R · Mockup values</div></header>
+<div class="grid">
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="holes">○<br>○<br>○<br>○<br>○<br>○<br>○</div><div class="cardhead"><span>BABB · TIME CARD</span><span>DAY ?</span></div><div class="stamp">--:-- --</div><div class="row"><span>ANCHOR</span><span class="warn">NONE</span></div><div class="row"><span>STATE</span><span class="">IDLE</span></div><div class="row"><span>HELD</span><span class="">×0</span></div><div class="row total"><span>WORK+REL</span><span>0m</span></div></div>
+<h2>Home · No Anchor</h2><p class="cap">Boot before USB anchor. Durations still record; calendar placement honestly absent.</p>
+<span class="tag">babb-sync anchor</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="holes">○<br>○<br>○<br>○<br>○<br>○<br>○</div><div class="cardhead"><span>BABB · TIME CARD</span><span>12-29</span></div><div class="stamp">6:25 PM</div><div class="row"><span>FRAME</span><span class="">TODAY</span></div><div class="row"><span>STATE</span><span class="">IDLE</span></div><div class="row"><span>HELD</span><span class="">×0</span></div><div class="row total"><span>WORK+REL</span><span>0m</span></div></div>
+<h2>Home · Anchored</h2><p class="cap">Anchor journal mark places the day. Today framing per D-28.</p>
+<span class="tag">Anchor = journal mark</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="holes">○<br>○<br>○<br>○<br>○<br>○<br>○</div><div class="cardhead"><span>BABB · TIME CARD</span><span>12-29</span></div><div class="stamp">6:41 PM</div><div class="row"><span>IN · WORK</span><span class="b">6:25</span></div><div class="row"><span>RUNNING</span><span class="">×1</span></div><div class="row"><span>HELD</span><span class="">×0</span></div><div class="row total"><span>WORK+REL</span><span>16m</span></div></div>
+<h2>Counting · WORK</h2><p class="cap">Left single punches WORK. Occurrence latched at first stable edge.</p>
+<span class="tag">L single · WORK</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="holes">○<br>○<br>○<br>○<br>○<br>○<br>○</div><div class="cardhead"><span>BABB · TIME CARD</span><span>12-29</span></div><div class="stamp">7:02 PM</div><div class="row"><span>OUT/IN · LAP</span><span class="b">7:02</span></div><div class="row"><span>RUNNING</span><span class="">×1</span></div><div class="row"><span>HELD</span><span class="">×0</span></div><div class="row total"><span>WORK+REL</span><span>37m</span></div></div>
+<h2>Lap</h2><p class="cap">Left single again: composite mark ends one instance, begins the next — pair-or-neither under power death.</p>
+<span class="tag">L single · Lap</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="holes">○<br>○<br>○<br>○<br>○<br>○<br>○</div><div class="cardhead"><span>BABB · TIME CARD</span><span>12-29</span></div><div class="stamp">7:10 PM</div><div class="row"><span>HELD · PAUSE</span><span class="warn">7:10</span></div><div class="row"><span>RUNNING</span><span class="">×0</span></div><div class="row"><span>HELD</span><span class="warn">×1</span></div><div class="row total"><span>WORK+REL</span><span>45m</span></div></div>
+<h2>PAUSE Held</h2><p class="cap">Right single suspends. Held ≠ ended; disposition offered at reflect, never forced.</p>
+<span class="tag">R single · Pause/Resume</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="holes">○<br>○<br>○<br>○<br>○<br>○<br>○</div><div class="cardhead"><span>BABB · TIME CARD</span><span>12-29</span></div><div class="stamp">REST?</div><div class="row"><span>L</span><span class="">REST</span></div><div class="row"><span>R</span><span class="b">BREAK 15m</span></div><div class="row"><span>EXCESS</span><span class="dim">ACCRUES</span></div><div class="row total"><span>REST SO FAR</span><span>0m</span></div></div>
+<h2>REST / BREAK Select</h2><p class="cap">Right hold opens selection. BREAK is sanctioned REST with provided span; excess accrues openly.</p>
+<span class="tag">R hold · Select</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="holes">○<br>○<br>○<br>○<br>○<br>○<br>○</div><div class="cardhead"><span>BABB · TIME CARD</span><span>12-29</span></div><div class="stamp">CODE</div><div class="row"><span>— NONE —</span><span class=""></span></div><div class="row"><span>G-07</span><span class="sel">RECENT</span></div><div class="row"><span>BB-12</span><span class=""></span></div><div class="row"><span>NEW…</span><span class="dim"></span></div></div>
+<h2>Association</h2><p class="cap">Candidate-first code list replaces spelling grid. Codes only, never names (D-36); recency order, none at top.</p>
+<span class="tag">R next · L prev · R-hold confirm</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="holes">○<br>○<br>○<br>○<br>○<br>○<br>○</div><div class="cardhead"><span>BABB · TIME CARD</span><span>12-29</span></div><div class="stamp">7:20 PM</div><div class="row"><span>TRAY</span><span class="warn">OPEN</span></div><div class="row"><span>FACET</span><span class="">PENDING</span></div><div class="row"><span>CITES</span><span class="dim">LAST PUNCH</span></div><div class="row total"><span>WORK+REL</span><span>50m</span></div></div>
+<h2>Tray</h2><p class="cap">After a punch, facets attach citing it until next punch or screen sleep.</p>
+<span class="tag">Both single · Associate</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="holes">○<br>○<br>○<br>○<br>○<br>○<br>○</div><div class="cardhead"><span>BABB · TIME CARD</span><span>12-29</span></div><div class="stamp">9:00 PM</div><div class="row"><span>SESSION</span><span class="b">CLOSED</span></div><div class="row"><span>STATE</span><span class="">LOCKED</span></div><div class="row"><span>HELD</span><span class="">×0</span></div><div class="row total"><span>WORK+REL</span><span>140m</span></div></div>
+<h2>Session End / Lock</h2><p class="cap">Both hold closes tray and session. Pocket guard; both hold again to unlock.</p>
+<span class="tag">Both hold · Lock</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="holes">○<br>○<br>○<br>○<br>○<br>○<br>○</div><div class="cardhead"><span>BABB · TIME CARD</span><span>DAY ?</span></div><div class="stamp">NO CARD</div><div class="row"><span>JOURNAL</span><span class="bad">ABSENT</span></div><div class="row"><span>PUNCHES</span><span class="bad">REFUSED</span></div><div class="row"><span>STATE</span><span class="">FAIL-CLOSED</span></div><div class="row total"><span>WORK+REL</span><span>—</span></div></div>
+<h2>No Journal Refusal</h2><p class="cap">Journal partition absent: punches refuse rather than live only in RAM. Fail-closed, never silent loss.</p>
+<span class="tag">Fail-closed</span></div>
+
+</div>
+<footer><b>Display dimensions:</b> square active (lit) area 15.2064 × 15.2064 mm, 128 × 128 px, 0.85″ diagonal — not whole glass/module; faces drawn square at enlarged scale, L/R buttons marked at bottom side. Times, dates, totals are mockup values. Codes only on device, never names (D-36). Genesis, Bonjour, identity not yet present in this stack.<br><b>Tradeoffs:</b> lineage made visible — punched rows, stamped times, ruled ledger; square-native, totals read as a card anyone can audit. Costs: cream face inverts OLED habits (power, sunlight contrast to prove), ledger density risks small type at 128 px, stamped-time charm must not hide exact elapsed. Removes: spelling grid, meaning-switching gestures. Open: ink colour per class, hole column as state or decoration.</footer>
+</body></html>

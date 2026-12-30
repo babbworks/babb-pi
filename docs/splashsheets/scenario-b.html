@@ -1,0 +1,130 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Babb PI — Scenario B · Clock-Face Ring · 2026-12-29</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101014;color:#eee;font-family:Helvetica,Arial,sans-serif}
+header{padding:28px 36px 10px;border-bottom:4px solid #eee}
+h1{margin:0;font-size:32px;letter-spacing:.02em;text-transform:uppercase}
+.sub{margin-top:6px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#aaa}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:26px;padding:30px 36px}
+.card{text-align:center}
+.face{width:192px;height:192px;margin:0 auto;border-radius:10px;background:#050505;color:#f5f5f5;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+ box-shadow:0 0 0 6px #2a2a30,0 8px 22px rgba(0,0,0,.5);padding:14px 8px 18px;font-family:"Courier New",monospace;position:relative}
+.face svg.ring{position:absolute;inset:0;width:192px;height:192px}
+.face .inner{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:5px}
+.big{font-size:30px;font-weight:bold;line-height:1}.time{font-size:22px;font-weight:bold}
+.cls{font-size:15px;letter-spacing:.22em}.date{font-size:12.5px;color:#ccc}
+.frame{font-size:11.5px;letter-spacing:.14em;color:#aaa}.totals{font-size:11px;color:#999;line-height:1.5}
+.warn{color:#ffb000}.bad{color:#ff5347}.work{color:#4ade80}.rest{color:#60a5fa}.held{color:#ffb000}
+.dial{position:absolute;inset:0;font-family:"Courier New",monospace}
+.dial span{position:absolute;transform:translate(-50%,-50%);font-size:13px;color:#777}
+.dial .sel{color:#000;background:#f5f5f5;font-weight:bold;padding:1px 8px;border-radius:9px;font-size:16px}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;margin:16px 0 4px}
+.cap{font-size:12.5px;color:#aaa;line-height:1.45;max-width:215px;margin:0 auto}
+.tag{display:inline-block;border:1.5px solid #eee;padding:1px 7px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin-top:7px}
+.tag.bad2{border-color:#ff5347;color:#ff5347}
+footer{padding:14px 36px 30px;font-size:12.5px;color:#aaa;border-top:1px solid #333;line-height:1.6}
+footer b{text-transform:uppercase;letter-spacing:.08em;color:#eee}
+
+.face{position:relative;margin-bottom:22px}
+.btn{position:absolute;bottom:-16px;width:38px;height:13px;border-radius:0 0 7px 7px;
+ background:#2b2b2b;color:#ddd;border:1.5px solid #555;border-top:none;
+ font-size:9px;line-height:12px;letter-spacing:.15em;text-align:center;font-family:Helvetica,Arial,sans-serif}
+.btn-l{left:16px}.btn-r{right:16px}
+</style></head><body>
+<header><h1>Scenario B — Clock Face</h1>
+<div class="sub">Babb PI · T-QT Pro · Status ring · Big-type minimal · Radial code dial · Square 128×128 · active area 15.2064×15.2064 mm · 0.85″ diagonal · buttons bottom L/R · Proposal, no code</div></header>
+<div class="grid">
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span>
+<svg class="ring" preserveAspectRatio="none" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="none" stroke="#333" stroke-width="7" stroke-dasharray="3 9"/></svg>
+<div class="inner"><div class="date warn">no anchor</div><div class="big">00:04</div>
+<div class="frame">SINCE BOOT · DAY ?</div><div class="totals">ring = day, unplaced</div></div></div>
+<h2>Home · No Anchor</h2><p class="cap">Dashed grey ring: a day exists but is not placed on the calendar. Centre counts since boot, honestly labelled.</p>
+<span class="tag">babb-sync anchor</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span>
+<svg class="ring" preserveAspectRatio="none" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="none" stroke="#2a2a30" stroke-width="7"/>
+<circle cx="100" cy="100" r="92" fill="none" stroke="#888" stroke-width="7" stroke-dasharray="440 578"/></svg>
+<div class="inner"><div class="date">Tue 29 Dec</div><div class="time">18:25</div>
+<div class="frame">TODAY</div><div class="totals">ring = day elapsed</div></div></div>
+<h2>Home · Anchored</h2><p class="cap">Ring fills with the calendar day from the anchor mark. One glance: how much of today is spent.</p>
+<span class="tag">Anchor = journal mark</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span>
+<svg class="ring" preserveAspectRatio="none" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="none" stroke="#2a2a30" stroke-width="9"/>
+<circle cx="100" cy="100" r="92" fill="none" stroke="#4ade80" stroke-width="9" stroke-dasharray="150 578"/>
+<circle cx="100" cy="100" r="80" fill="none" stroke="#ffb000" stroke-width="3" stroke-dasharray="40 463"/></svg>
+<div class="inner"><div class="cls work">WORK</div><div class="big">16:12</div>
+<div class="date">G-07</div><div class="totals">green arc = work today</div></div></div>
+<h2>Counting · WORK</h2><p class="cap">Class colour owns the ring; elapsed huge at centre. Thin amber inner arc: tray open, shrinking to sleep.</p>
+<span class="tag">L single · WORK</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span>
+<svg class="ring" preserveAspectRatio="none" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="none" stroke="#2a2a30" stroke-width="9"/>
+<circle cx="100" cy="100" r="92" fill="none" stroke="#4ade80" stroke-width="9" stroke-dasharray="185 578"/>
+<circle cx="100" cy="100" r="80" fill="none" stroke="#ffb000" stroke-width="3" stroke-dasharray="60 463"/></svg>
+<div class="inner"><div class="cls work">WORK</div><div class="big">00:03</div>
+<div class="date warn">no code yet</div><div class="totals">arc kept · instance new</div></div></div>
+<h2>Lap</h2><p class="cap">Composite mark: centre resets, day arc continuous — the day is one ring, instances are marks along it.</p>
+<span class="tag">L single · Lap</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span>
+<svg class="ring" preserveAspectRatio="none" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="none" stroke="#2a2a30" stroke-width="9"/>
+<circle cx="100" cy="100" r="92" fill="none" stroke="#4ade80" stroke-width="9" stroke-dasharray="210 578"/>
+<circle cx="100" cy="100" r="92" fill="none" stroke="#ffb000" stroke-width="9" stroke-dasharray="26 578" stroke-dashoffset="-214"/></svg>
+<div class="inner"><div class="cls held">HELD</div><div class="time">19:10</div>
+<div class="date">WORK · G-07</div><div class="totals">amber segment = held span</div></div></div>
+<h2>PAUSE Held</h2><p class="cap">Held time is a visible amber segment, not a count. Nothing held = no segment; disposition at reflect (D-26).</p>
+<span class="tag">R single · Pause/Resume</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span>
+<svg class="ring" preserveAspectRatio="none" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="none" stroke="#2a2a30" stroke-width="9"/>
+<circle cx="100" cy="100" r="92" fill="none" stroke="#60a5fa" stroke-width="9" stroke-dasharray="72 578"/>
+<circle cx="100" cy="100" r="92" fill="none" stroke="#3b82f6" stroke-width="9" stroke-dasharray="72 578" stroke-dashoffset="-289" opacity=".45"/></svg>
+<div class="inner"><div class="cls rest">BREAK?</div><div class="big">15</div>
+<div class="date">min provided</div><div class="totals">arc drains · excess turns amber</div></div></div>
+<h2>REST / BREAK Select</h2><p class="cap">R/L flips REST ⇄ BREAK and span; the arc previews the provided span. Expiry: arc empties, excess accrues amber, labelled.</p>
+<span class="tag">R hold · Select</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span>
+<div class="dial">
+<span class="sel" style="left:50%;top:9%">G-07</span>
+<span style="left:76%;top:26%">07</span><span style="left:85%;top:58%">12</span>
+<span style="left:72%;top:84%">BB-12</span><span style="left:32%;top:85%">—</span>
+<span style="left:17%;top:58%">new…</span><span style="left:24%;top:26%">BB</span></div>
+<div class="inner"><div class="cls">CODE</div><div class="totals">R turn · L back<br>R-hold confirm</div></div></div>
+<h2>Association · Dial</h2><p class="cap">Recent codes around the rim, selection at top like a clock hand position. R1 rotates clockwise, L1 back — spatial, no list, no spelling. Codes only (D-36).</p>
+<span class="tag">Both single · Associate</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span>
+<svg class="ring" preserveAspectRatio="none" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="none" stroke="#2a2a30" stroke-width="9"/>
+<circle cx="100" cy="100" r="92" fill="none" stroke="#4ade80" stroke-width="9" stroke-dasharray="235 578"/>
+<circle cx="100" cy="100" r="80" fill="none" stroke="#ffb000" stroke-width="3" stroke-dasharray="90 463"/></svg>
+<div class="inner"><div class="cls work">WORK</div><div class="big">05:31</div>
+<div class="date">G-07 ✓</div><div class="totals">amber arc = tray lifetime</div></div></div>
+<h2>Tray Arc</h2><p class="cap">Tray is the inner amber arc: present while facets can attach, gone at next punch or sleep (D-29). Re-pick to correct (D-18).</p>
+<span class="tag">Both single · Associate</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span>
+<svg class="ring" preserveAspectRatio="none" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="none" stroke="#2a2a30" stroke-width="9"/>
+<circle cx="100" cy="100" r="92" fill="none" stroke="#4ade80" stroke-width="9" stroke-dasharray="330 578"/>
+<circle cx="100" cy="100" r="92" fill="none" stroke="#60a5fa" stroke-width="9" stroke-dasharray="55 578" stroke-dashoffset="-334"/></svg>
+<div class="inner"><div class="time">21:00</div><div class="cls">LOCKED</div>
+<div class="totals">day ring complete<br>work 140m · rest 20m</div></div></div>
+<h2>Session End / Lock</h2><p class="cap">Closed ring = closed day: green work, blue rest, gaps visible as gaps. Both-hold unlocks; primaries inert.</p>
+<span class="tag">Both hold · Lock</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span>
+<svg class="ring" preserveAspectRatio="none" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="none" stroke="#ff5347" stroke-width="7" stroke-dasharray="20 14"/></svg>
+<div class="inner"><div class="big bad">✕</div><div class="cls bad">NO JOURNAL</div>
+<div class="totals">broken ring · writes refuse</div></div></div>
+<h2>No Journal Refusal</h2><p class="cap">Broken red ring: the record itself is unavailable, so punches refuse. Fail-closed, unmissable at a glance.</p>
+<span class="tag bad2">Fail-closed</span></div>
+
+</div>
+<footer><b>Display dimensions:</b> square active (lit) area 15.2064 × 15.2064 mm, 128 × 128 px, 0.85″ diagonal — not whole glass/module; faces drawn square at enlarged scale, L/R buttons marked at bottom side.<br>
+<b>Philosophy:</b> the face is a clock, the day is a ring. State is geometry and colour first, text second; centre type is the one number that matters. Same primaries (D-23), same tray lifetime (D-29), codes only (D-36).<br>
+<b>Removes:</b> lists, counts, spelling, most text; held/tray/day become visible shapes. <b>Costs:</b> colour dependence (colour-blind and sunlight risk — needs shape/label redundancy); dial holds ~7 codes before rotation paging; arcs need precise rendering on 128×128 and honest scaling rules (what does a full ring mean past midnight?); totals less exact at a glance than Scenario A. Gains: fastest glance, pocket-legible, distinctive Babb character.<br>
+Mockup values, proposal only — no code. Genesis/Bonjour/identity not yet present.</footer>
+</body></html>

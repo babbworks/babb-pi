@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Babb PI — T-QT Pro Screens · 2026-12-29</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4f0;color:#111;font-family:Helvetica,Arial,sans-serif}
+header{padding:28px 36px 10px;border-bottom:4px solid #111}
+h1{margin:0;font-size:30px;letter-spacing:.02em;text-transform:uppercase}
+.sub{margin-top:6px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#444}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:26px;padding:30px 36px}
+.card{text-align:center}
+.face{width:192px;height:192px;margin:0 auto;border-radius:10px;background:#050505;color:#f5f5f5;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+ box-shadow:0 0 0 6px #222,0 8px 22px rgba(0,0,0,.25);padding:14px 8px 18px;font-family:"Courier New",monospace}
+.date{font-size:12.5px;text-align:center}.time{font-size:21px;font-weight:bold}.frame{font-size:13px;letter-spacing:.1em}
+.state{font-size:12px;text-align:center;line-height:1.5}.totals{font-size:11px;color:#bbb}.warn{color:#ffb000}.bad{color:#ff5347}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;margin:16px 0 4px}
+.cap{font-size:12.5px;color:#444;line-height:1.45;max-width:215px;margin:0 auto}
+.tag{display:inline-block;border:1.5px solid #111;padding:1px 7px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin-top:7px}
+.tag.warn2{border-color:#b26a00;color:#b26a00}.tag.bad2{border-color:#c22;color:#c22}
+.gridchars{font-size:11px;line-height:1.5;letter-spacing:.1em}.cursor{background:#f5f5f5;color:#000;padding:0 2px}
+footer{padding:6px 36px 30px;font-size:12px;color:#555;border-top:1px solid #ccc}
+
+.face{position:relative;margin-bottom:22px}
+.btn{position:absolute;bottom:-16px;width:38px;height:13px;border-radius:0 0 7px 7px;
+ background:#2b2b2b;color:#ddd;border:1.5px solid #555;border-top:none;
+ font-size:9px;line-height:12px;letter-spacing:.15em;text-align:center;font-family:Helvetica,Arial,sans-serif}
+.btn-l{left:16px}.btn-r{right:16px}
+</style></head><body>
+<header><h1>Babb Personal Intelligence</h1>
+<div class="sub">T-QT Pro · Device Screens · 2026-12-29 · Square 128×128 · active area 15.2064×15.2064 mm · 0.85″ diagonal · buttons bottom L/R · Mockup values, firmware strings</div></header>
+<div class="grid">
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="date">-- no anchor --</div><div class="time">--:--:--</div>
+<div class="frame">[ DAY ? ]</div><div class="state">idle held x0</div><div class="totals">work+rel 0m rest 0m</div></div>
+<h2>Home · No Anchor</h2><p class="cap">Boot before USB anchor. Durations still record; calendar placement honestly absent.</p>
+<span class="tag">babb-sync anchor</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="date">2026-12-29</div><div class="time">18:25:00</div>
+<div class="frame">[ TODAY ]</div><div class="state">idle held x0</div><div class="totals">work+rel 0m rest 0m</div></div>
+<h2>Home · Anchored</h2><p class="cap">Anchor journal mark places the day. Today framing per D-28.</p>
+<span class="tag">Anchor = journal mark</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="date">2026-12-29</div><div class="time">18:41:12</div>
+<div class="frame">[ TODAY ]</div><div class="state">running x1 held x0</div><div class="totals">work+rel 16m rest 0m</div></div>
+<h2>Counting · WORK</h2><p class="cap">Left single punches WORK. Occurrence latched at first stable edge.</p>
+<span class="tag">L single · WORK</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="date">2026-12-29</div><div class="time">19:02:03</div>
+<div class="frame">[ TODAY ]</div><div class="state">running x1 held x0</div><div class="totals">work+rel 37m rest 0m</div></div>
+<h2>Lap</h2><p class="cap">Left single again: composite mark ends one instance, begins the next — pair-or-neither under power death.</p>
+<span class="tag">L single · Lap</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="date">2026-12-29</div><div class="time">19:10:44</div>
+<div class="frame">[ TODAY ]</div><div class="state warn">idle held x1</div><div class="totals">work+rel 45m rest 0m</div></div>
+<h2>PAUSE Held</h2><p class="cap">Right single suspends. Held ≠ ended; disposition offered at reflect, never forced.</p>
+<span class="tag">R single · Pause/Resume</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="date">2026-12-29</div><div class="time">19:15:00</div>
+<div class="frame">[ TODAY ]</div><div class="state">REST? L=rest R=BREAK</div><div class="totals">work+rel 45m rest 0m</div></div>
+<h2>REST / BREAK Select</h2><p class="cap">Right hold opens selection. BREAK is sanctioned REST with provided span; excess accrues openly.</p>
+<span class="tag">R hold · Select</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="date">SELECT CODE</div><div class="state">&gt; G_</div>
+<div class="totals">&gt; G-07<br>&nbsp;&nbsp;G<br>&nbsp;&nbsp;BB-12</div>
+<div class="gridchars"><span class="cursor">0</span> 1 2 3 4 5 6<br>7 8 9 A B C D<br>E F G H I J K</div></div>
+<h2>Grid Association</h2><p class="cap">Current character grid. Owner-observed confusing on device — redesign sidebar open, candidate-first proposed.</p>
+<span class="tag warn2">Needs rethink</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="date">2026-12-29</div><div class="time">19:20:31</div>
+<div class="frame">[ TODAY ]</div><div class="state">running x1 held x0</div><div class="totals">tray open · facet pending<br>work+rel 50m rest 5m</div></div>
+<h2>Tray</h2><p class="cap">After a punch, facets attach citing it until next punch or screen sleep. Tray line is mockup — strip proposed in redesign.</p>
+<span class="tag">Both single · Associate</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="date">2026-12-29</div><div class="time">21:00:00</div>
+<div class="frame">[ TODAY ]</div><div class="state">locked both-hold</div><div class="totals">work+rel 140m rest 20m</div></div>
+<h2>Session End / Lock</h2><p class="cap">Both hold closes tray and session. Pocket guard; both hold again to unlock.</p>
+<span class="tag">Both hold · Lock</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="date">-- no anchor --</div><div class="time">--:--:--</div>
+<div class="frame">[ DAY ? ]</div><div class="state bad">NO JOURNAL</div><div class="totals">writes refuse loudly</div></div>
+<h2>No Journal Refusal</h2><p class="cap">Journal partition absent: punches refuse rather than live only in RAM. Fail-closed, never silent loss.</p>
+<span class="tag bad2">Fail-closed</span></div>
+
+</div>
+<footer><b>Display dimensions:</b> square active (lit) area 15.2064 × 15.2064 mm, 128 × 128 px, 0.85″ diagonal — not whole glass/module; faces drawn square at enlarged scale, L/R buttons marked at bottom side.<br>
+Strings from port/view.c, port/grid.c, firmware/src/main.cpp as of 2026-12-29. Times, dates, totals are mockup values. Codes only on device, never names (D-36). Genesis, Bonjour, identity not yet present in this stack.</footer>
+</body></html>

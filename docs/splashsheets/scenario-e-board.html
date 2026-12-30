@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Babb PI — Scenario E · Departure Board</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4f0;color:#111;font-family:Helvetica,Arial,sans-serif}
+header{padding:28px 36px 10px;border-bottom:4px solid #111}
+h1{margin:0;font-size:30px;letter-spacing:.02em;text-transform:uppercase}
+.sub{margin-top:6px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#444}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:26px;padding:30px 36px}
+.card{text-align:center}
+.face{position:relative;width:192px;height:192px;margin:0 auto 22px;border-radius:10px;
+ box-shadow:0 0 0 6px #222,0 8px 22px rgba(0,0,0,.25);overflow:hidden}
+.btn{position:absolute;bottom:-16px;width:38px;height:13px;border-radius:0 0 7px 7px;z-index:5;
+ background:#2b2b2b;color:#ddd;border:1.5px solid #555;border-top:none;
+ font-size:9px;line-height:12px;letter-spacing:.15em;text-align:center}
+.btn-l{left:16px}.btn-r{right:16px}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;margin:16px 0 4px}
+.cap{font-size:12.5px;color:#444;line-height:1.45;max-width:215px;margin:0 auto}
+.tag{display:inline-block;border:1.5px solid #111;padding:1px 7px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin-top:7px}
+footer{padding:6px 36px 30px;font-size:12px;color:#555;border-top:1px solid #ccc;line-height:1.6}
+
+.face{background:#0b0b0b;color:#f2ead8;font-family:"Courier New",monospace;text-align:left;padding:10px}
+.bhead{font-size:10px;letter-spacing:.2em;color:#ffb000;display:flex;justify-content:space-between;border-bottom:2px solid #ffb000;padding-bottom:4px}
+.flap{position:relative;background:#1c1c1c;margin-top:5px;padding:4px 7px;font-size:13px;letter-spacing:.06em;
+ display:flex;justify-content:space-between}
+.flap:after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid #000}
+.flap .t{color:#ffb000;font-weight:bold}.flap .s{color:#9fd08a}.flap .w{color:#ffb000}.flap .bad{color:#ff5347}
+.flap.sel{outline:1.5px solid #ffb000}
+.foot{margin-top:7px;font-size:10px;letter-spacing:.14em;color:#999;display:flex;justify-content:space-between}
+</style></head><body>
+<header><h1>Babb Personal Intelligence</h1>
+<div class="sub">Scenario E · Railway Departure Board · T-QT Pro · 2026-12-29 · Square 128×128 · active area 15.2064×15.2064 mm · 0.85″ diagonal · buttons bottom L/R · Mockup values</div></header>
+<div class="grid">
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="bhead"><span>BABB · DEPARTURES</span><span>DAY ?</span></div><div class="flap"><span class="t">--:--</span><span>ANCHOR</span><span class="w">NONE</span></div><div class="flap"><span class="t">--:--</span><span>STATE</span><span class="s">IDLE</span></div><div class="flap"><span class="t">--:--</span><span>HELD</span><span class="s">×0</span></div><div class="foot"><span>WORK+REL 0m</span><span>REST 0m</span></div></div>
+<h2>Home · No Anchor</h2><p class="cap">Boot before USB anchor. Durations still record; calendar placement honestly absent.</p>
+<span class="tag">babb-sync anchor</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="bhead"><span>BABB · DEPARTURES</span><span>12-29</span></div><div class="flap"><span class="t">18:25</span><span>FRAME</span><span class="s">TODAY</span></div><div class="flap"><span class="t">18:25</span><span>STATE</span><span class="s">IDLE</span></div><div class="flap"><span class="t">18:25</span><span>HELD</span><span class="s">×0</span></div><div class="foot"><span>WORK+REL 0m</span><span>REST 0m</span></div></div>
+<h2>Home · Anchored</h2><p class="cap">Anchor journal mark places the day. Today framing per D-28.</p>
+<span class="tag">Anchor = journal mark</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="bhead"><span>BABB · DEPARTURES</span><span>12-29</span></div><div class="flap"><span class="t">18:25</span><span>WORK</span><span class="s">RUNNING</span></div><div class="flap"><span class="t">18:41</span><span>ELAPSED</span><span class="w">0:16</span></div><div class="flap"><span class="t">18:41</span><span>HELD</span><span class="s">×0</span></div><div class="foot"><span>WORK+REL 16m</span><span>REST 0m</span></div></div>
+<h2>Counting · WORK</h2><p class="cap">Left single punches WORK. Occurrence latched at first stable edge.</p>
+<span class="tag">L single · WORK</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="bhead"><span>BABB · DEPARTURES</span><span>12-29</span></div><div class="flap"><span class="t">19:02</span><span>LAP</span><span class="s">DEPARTED</span></div><div class="flap"><span class="t">19:02</span><span>WORK</span><span class="s">RUNNING</span></div><div class="flap"><span class="t">19:02</span><span>HELD</span><span class="s">×0</span></div><div class="foot"><span>WORK+REL 37m</span><span>REST 0m</span></div></div>
+<h2>Lap</h2><p class="cap">Left single again: composite mark ends one instance, begins the next — pair-or-neither under power death.</p>
+<span class="tag">L single · Lap</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="bhead"><span>BABB · DEPARTURES</span><span>12-29</span></div><div class="flap"><span class="t">19:10</span><span>PAUSE</span><span class="w">HELD</span></div><div class="flap"><span class="t">19:10</span><span>RUNNING</span><span class="s">×0</span></div><div class="flap"><span class="t">19:10</span><span>HELD</span><span class="w">×1</span></div><div class="foot"><span>WORK+REL 45m</span><span>REST 0m</span></div></div>
+<h2>PAUSE Held</h2><p class="cap">Right single suspends. Held ≠ ended; disposition offered at reflect, never forced.</p>
+<span class="tag">R single · Pause/Resume</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="bhead"><span>BABB · DEPARTURES</span><span>12-29</span></div><div class="flap"><span class="t">19:15</span><span>L · REST</span><span class="s">OPEN</span></div><div class="flap"><span class="t">19:15</span><span>R · BREAK</span><span class="w">15m</span></div><div class="flap"><span class="t">19:15</span><span>EXCESS</span><span class="w">ACCRUES</span></div><div class="foot"><span>WORK+REL 45m</span><span>REST 0m</span></div></div>
+<h2>REST / BREAK Select</h2><p class="cap">Right hold opens selection. BREAK is sanctioned REST with provided span; excess accrues openly.</p>
+<span class="tag">R hold · Select</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="bhead"><span>BABB · DEPARTURES</span><span>CODE</span></div><div class="flap"><span class="t">—</span><span>NONE</span><span class="s">—</span></div><div class="flap sel"><span class="t">G-07</span><span>RECENT</span><span class="s">SELECT</span></div><div class="flap"><span class="t">BB-12</span><span>CODE</span><span class="s">—</span></div><div class="foot"><span>R NEXT</span><span>R-HOLD OK</span></div></div>
+<h2>Association</h2><p class="cap">Candidate-first code list replaces spelling grid. Codes only, never names (D-36); recency order, none at top.</p>
+<span class="tag">R next · L prev · R-hold confirm</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="bhead"><span>BABB · DEPARTURES</span><span>12-29</span></div><div class="flap"><span class="t">19:20</span><span>TRAY</span><span class="w">OPEN</span></div><div class="flap"><span class="t">19:20</span><span>FACET</span><span class="w">PENDING</span></div><div class="flap"><span class="t">19:20</span><span>WORK</span><span class="s">RUNNING</span></div><div class="foot"><span>WORK+REL 50m</span><span>REST 5m</span></div></div>
+<h2>Tray</h2><p class="cap">After a punch, facets attach citing it until next punch or screen sleep.</p>
+<span class="tag">Both single · Associate</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="bhead"><span>BABB · DEPARTURES</span><span>12-29</span></div><div class="flap"><span class="t">21:00</span><span>SESSION</span><span class="s">CLOSED</span></div><div class="flap"><span class="t">21:00</span><span>STATE</span><span class="w">LOCKED</span></div><div class="flap"><span class="t">21:00</span><span>HELD</span><span class="s">×0</span></div><div class="foot"><span>WORK+REL 140m</span><span>REST 20m</span></div></div>
+<h2>Session End / Lock</h2><p class="cap">Both hold closes tray and session. Pocket guard; both hold again to unlock.</p>
+<span class="tag">Both hold · Lock</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="bhead"><span>BABB · DEPARTURES</span><span>DAY ?</span></div><div class="flap"><span class="t">--:--</span><span>JOURNAL</span><span class="bad">ABSENT</span></div><div class="flap"><span class="t">--:--</span><span>PUNCHES</span><span class="bad">REFUSED</span></div><div class="flap"><span class="t">--:--</span><span>STATE</span><span class="bad">CLOSED</span></div><div class="foot"><span>FAIL-CLOSED</span><span>NO RAM PUNCH</span></div></div>
+<h2>No Journal Refusal</h2><p class="cap">Journal partition absent: punches refuse rather than live only in RAM. Fail-closed, never silent loss.</p>
+<span class="tag">Fail-closed</span></div>
+
+</div>
+<footer><b>Display dimensions:</b> square active (lit) area 15.2064 × 15.2064 mm, 128 × 128 px, 0.85″ diagonal — not whole glass/module; faces drawn square at enlarged scale, L/R buttons marked at bottom side. Times, dates, totals are mockup values. Codes only on device, never names (D-36). Genesis, Bonjour, identity not yet present in this stack.<br><b>Tradeoffs:</b> state as board lines — time, code, status in split-flap rows; concurrency reads naturally as multiple departures, held as a delayed service. Costs: three columns squeeze 128 px, flap styling is costume unless row changes animate like flaps, status vocabulary (departed/held) must map exactly to mark phases or it misleads. Removes: spelling grid, circular graphics. Open: row count vs type size, amber-only vs class colours.</footer>
+</body></html>

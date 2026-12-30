@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Babb PI — Scenario D · Rams Instrument</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4f0;color:#111;font-family:Helvetica,Arial,sans-serif}
+header{padding:28px 36px 10px;border-bottom:4px solid #111}
+h1{margin:0;font-size:30px;letter-spacing:.02em;text-transform:uppercase}
+.sub{margin-top:6px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#444}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:26px;padding:30px 36px}
+.card{text-align:center}
+.face{position:relative;width:192px;height:192px;margin:0 auto 22px;border-radius:10px;
+ box-shadow:0 0 0 6px #222,0 8px 22px rgba(0,0,0,.25);overflow:hidden}
+.btn{position:absolute;bottom:-16px;width:38px;height:13px;border-radius:0 0 7px 7px;z-index:5;
+ background:#2b2b2b;color:#ddd;border:1.5px solid #555;border-top:none;
+ font-size:9px;line-height:12px;letter-spacing:.15em;text-align:center}
+.btn-l{left:16px}.btn-r{right:16px}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;margin:16px 0 4px}
+.cap{font-size:12.5px;color:#444;line-height:1.45;max-width:215px;margin:0 auto}
+.tag{display:inline-block;border:1.5px solid #111;padding:1px 7px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin-top:7px}
+footer{padding:6px 36px 30px;font-size:12px;color:#555;border-top:1px solid #ccc;line-height:1.6}
+
+.face{background:#e8e6e1;color:#1a1a1a;font-family:Helvetica,Arial,sans-serif;text-align:left;padding:14px 14px 12px}
+.lab{font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:#666;display:flex;justify-content:space-between}
+.big{font-size:34px;font-weight:300;letter-spacing:-.01em;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.big small{font-size:15px;color:#666}
+.rule{border-top:1px solid #1a1a1a;margin:8px 0}
+.rows{font-size:11px;line-height:1.9;font-variant-numeric:tabular-nums}
+.rows div{display:flex;justify-content:space-between}
+.acc{color:#e8541d}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e8541d;vertical-align:1px}
+.dot.off{background:#c9c6bf}.sel{font-weight:bold}.sel:before{content:"● ";color:#e8541d;font-size:8px}
+.dim{color:#888}.bad{color:#c22;font-weight:bold}
+</style></head><body>
+<header><h1>Babb Personal Intelligence</h1>
+<div class="sub">Scenario D · Braun/Rams Instrument · T-QT Pro · 2026-12-29 · Square 128×128 · active area 15.2064×15.2064 mm · 0.85″ diagonal · buttons bottom L/R · Mockup values</div></header>
+<div class="grid">
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="lab"><span>Babb</span><span>No anchor</span></div><div class="big">--:--</div><div class="rule"></div><div class="rows"><div><span class="dim">Day</span><span class="acc">?</span></div><div><span class="dim">State</span><span>idle</span></div><div><span class="dim">Held</span><span>0</span></div></div></div>
+<h2>Home · No Anchor</h2><p class="cap">Boot before USB anchor. Durations still record; calendar placement honestly absent.</p>
+<span class="tag">babb-sync anchor</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="lab"><span>Babb</span><span>2026-12-29</span></div><div class="big">18:25</div><div class="rule"></div><div class="rows"><div><span class="dim">Frame</span><span>today</span></div><div><span class="dim">State</span><span>idle</span></div><div><span class="dim">Held</span><span>0</span></div></div></div>
+<h2>Home · Anchored</h2><p class="cap">Anchor journal mark places the day. Today framing per D-28.</p>
+<span class="tag">Anchor = journal mark</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="lab"><span>Babb</span><span>Work</span></div><div class="big">0:16<small> elapsed</small></div><div class="rule"></div><div class="rows"><div><span class="dim">Running</span><span class="acc">1</span></div><div><span class="dim">Held</span><span>0</span></div><div><span class="dim">Work+rel</span><span>16m</span></div></div></div>
+<h2>Counting · WORK</h2><p class="cap">Left single punches WORK. Occurrence latched at first stable edge.</p>
+<span class="tag">L single · WORK</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="lab"><span>Babb</span><span>Lap</span></div><div class="big">0:00<small> new</small></div><div class="rule"></div><div class="rows"><div><span class="dim">Running</span><span>1</span></div><div><span class="dim">Held</span><span>0</span></div><div><span class="dim">Work+rel</span><span>37m</span></div></div></div>
+<h2>Lap</h2><p class="cap">Left single again: composite mark ends one instance, begins the next — pair-or-neither under power death.</p>
+<span class="tag">L single · Lap</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="lab"><span>Babb</span><span>Pause</span></div><div class="big">0:45<small> held</small></div><div class="rule"></div><div class="rows"><div><span class="dim">Running</span><span>0</span></div><div><span class="dim">Held</span><span class="acc">1</span></div><div><span class="dim">Work+rel</span><span>45m</span></div></div></div>
+<h2>PAUSE Held</h2><p class="cap">Right single suspends. Held ≠ ended; disposition offered at reflect, never forced.</p>
+<span class="tag">R single · Pause/Resume</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="lab"><span>Babb</span><span>Rest?</span></div><div class="big">15<small> min</small></div><div class="rule"></div><div class="rows"><div><span class="dim">L</span><span>rest</span></div><div><span class="dim">R</span><span class="acc">break</span></div><div><span class="dim">Excess</span><span>accrues</span></div></div></div>
+<h2>REST / BREAK Select</h2><p class="cap">Right hold opens selection. BREAK is sanctioned REST with provided span; excess accrues openly.</p>
+<span class="tag">R hold · Select</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="lab"><span>Babb</span><span>Code</span></div><div class="big">G-07</div><div class="rule"></div><div class="rows"><div><span class="dim">—</span><span>none</span></div><div><span class="dim">●</span><span class="sel">G-07</span></div><div><span class="dim"> </span><span>BB-12</span></div></div></div>
+<h2>Association</h2><p class="cap">Candidate-first code list replaces spelling grid. Codes only, never names (D-36); recency order, none at top.</p>
+<span class="tag">R next · L prev · R-hold confirm</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="lab"><span>Babb</span><span>Tray</span></div><div class="big">open</div><div class="rule"></div><div class="rows"><div><span class="dim">Facet</span><span class="acc">pending</span></div><div><span class="dim">Cites</span><span>last punch</span></div><div><span class="dim">Work+rel</span><span>50m</span></div></div></div>
+<h2>Tray</h2><p class="cap">After a punch, facets attach citing it until next punch or screen sleep.</p>
+<span class="tag">Both single · Associate</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="lab"><span>Babb</span><span>Locked</span></div><div class="big">21:00</div><div class="rule"></div><div class="rows"><div><span class="dim">Session</span><span>closed</span></div><div><span class="dim">Held</span><span>0</span></div><div><span class="dim">Work+rel</span><span>140m</span></div></div></div>
+<h2>Session End / Lock</h2><p class="cap">Both hold closes tray and session. Pocket guard; both hold again to unlock.</p>
+<span class="tag">Both hold · Lock</span></div>
+
+<div class="card"><div class="face"><span class="btn btn-l">L</span><span class="btn btn-r">R</span><div class="lab"><span>Babb</span><span>Error</span></div><div class="big">—</div><div class="rule"></div><div class="rows"><div><span class="dim">Journal</span><span class="acc">absent</span></div><div><span class="dim">Punches</span><span>refused</span></div><div><span class="dim">State</span><span>fail-closed</span></div></div></div>
+<h2>No Journal Refusal</h2><p class="cap">Journal partition absent: punches refuse rather than live only in RAM. Fail-closed, never silent loss.</p>
+<span class="tag">Fail-closed</span></div>
+
+</div>
+<footer><b>Display dimensions:</b> square active (lit) area 15.2064 × 15.2064 mm, 128 × 128 px, 0.85″ diagonal — not whole glass/module; faces drawn square at enlarged scale, L/R buttons marked at bottom side. Times, dates, totals are mockup values. Codes only on device, never names (D-36). Genesis, Bonjour, identity not yet present in this stack.<br><b>Tradeoffs:</b> disciplined grid, one orange accent, numerals as the interface; elapsed largest, labels quiet, nothing decorative. Costs: light face on OLED (power, night glare), restraint can read cold — character must come from type and motion, accent carries all state so colour-vision and sunlight need proof. Removes: spelling grid, decorative chrome. Open: dark-face Rams variant, accent semantics per class.</footer>
+</body></html>

@@ -1,0 +1,497 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Babb — Reliable Experience Lab</title><style>
+body{background:#0e0f0e;color:#ddd;font-family:system-ui,sans-serif;margin:28px auto;max-width:1120px;padding:0 20px}
+h1{font-size:24px}h2{font-size:18px;margin-top:36px;color:#e8e3d3}h3{font-size:15px;color:#9c9}
+p,li,td,th{font-size:14px;line-height:1.55;color:#bbb}b{color:#eee}code{color:#9c9}
+.grid{display:flex;flex-wrap:wrap;gap:26px}.face{text-align:center}
+.cap{font-size:13px;color:#aaa;margin-top:8px;max-width:384px}
+canvas{display:block;image-rendering:pixelated;width:384px;height:384px;border:1px solid #444;background:#000}
+table{border-collapse:collapse}td,th{border:1px solid #444;padding:6px 10px;text-align:left;vertical-align:top}
+button{background:#222;color:#ddd;border:1px solid #555;padding:6px 12px;margin-right:6px;cursor:pointer}
+button.on{background:#c9a86a;color:#000}.controls{margin:14px 0}
+svg{background:#141613;border:1px solid #333;max-width:100%}
+.law{border-left:3px solid #c9a86a;padding:4px 16px;margin:16px 0;background:#151612}
+</style></head><body>
+<h1>Babb — the reliable experience: a design lab</h1>
+<p>Standing: <b>proposal / lab</b>, 2026-12-29. Nothing here is adopted law; owner decides.
+Built from the v5 splashsheet (45 faces, depth), the true-scale sheet (128×128 reality,
+OBS-004), the device architecture as coded, and older record-keeping: Sumerian tokens
+and bullae, cylinder seals, tally sticks, Pacioli's ledger, the Bundy clock, NASA
+display discipline, Rams as editor. The inheritance is discipline, not costume:
+no clay texture, no cuneiform decoration, no telemetry cosplay.</p>
+
+<div class="law"><p><b>The one law:</b> one act makes one mark; the mark has a fixed
+meaning; marks accumulate in order; confirmation is distinct from decoration;
+nothing is silently erased, and no state is silent. Rapid logging first — depth
+lives in layers below the punch, never in front of it.</p></div>
+
+<h2>1 · The grammar (five marks, learned once)</h2>
+<svg width="1060" height="190" viewBox="0 0 1060 190">
+ <g font-family="monospace" font-size="15" fill="#ddd">
+  <circle cx="70" cy="60" r="26" fill="#7fd08a"/><text x="70" y="115" text-anchor="middle">filled token</text>
+  <text x="70" y="136" text-anchor="middle" fill="#999">punched, at the time</text>
+  <circle cx="250" cy="60" r="26" fill="none" stroke="#e0b34c" stroke-width="4"/><text x="250" y="115" text-anchor="middle">hollow token</text>
+  <text x="250" y="136" text-anchor="middle" fill="#999">reported afterwards</text>
+  <circle cx="430" cy="60" r="26" fill="none" stroke="#6cb4e0" stroke-width="4" stroke-dasharray="8 7"/><text x="430" y="115" text-anchor="middle">dashed token</text>
+  <text x="430" y="136" text-anchor="middle" fill="#999">planned</text>
+  <g stroke="#c9a86a" stroke-width="3"><circle cx="610" cy="60" r="26" fill="none"/>
+   <path d="M596 60 l10 10 l20 -22" fill="none"/></g>
+  <text x="610" y="115" text-anchor="middle">seal + #seq</text>
+  <text x="610" y="136" text-anchor="middle" fill="#999">committed, this entry</text>
+  <g stroke="#ddd" stroke-width="4"><path d="M770 38 v44 M790 38 v44 M810 38 v44 M830 38 v44 M762 82 L838 38"/></g>
+  <text x="800" y="115" text-anchor="middle">tally, grouped in fives</text>
+  <text x="800" y="136" text-anchor="middle" fill="#999">accumulation at a glance</text>
+  <g stroke="#888"><path d="M920 48 H1030 M920 58 H1030" stroke-width="2"/>
+   <path d="M920 78 H1030" stroke-width="1"/></g>
+  <text x="975" y="115" text-anchor="middle">ledger rules</text>
+  <text x="975" y="136" text-anchor="middle" fill="#999">double = total / close</text>
+ </g></svg>
+<p>Token shape carries <b>provenance</b> (punched / reported / planned — D-16), never
+activity; activity is the short code in its fixed cell (letter = company/entity,
+number = work; names optional, codes-only is the higher-opsec choice, D-36).
+The seal appears at commit with the punch number — <i>this</i> entry was sealed —
+then retires to the margin. Colour is always redundant with shape/position,
+never the only carrier. One accent per face; inversion/red reserved for faults
+that require action.</p>
+
+<h2>2 · Layers — depth preserved, punch never gated</h2>
+<svg width="1060" height="300" viewBox="0 0 1060 300">
+ <g font-family="monospace" font-size="16">
+  <rect x="60" y="20" width="940" height="38" fill="#1d2b1d" stroke="#7fd08a"/>
+  <text x="80" y="45" fill="#eee">0 GLANCE — state · time · running/held · last sealed punch</text>
+  <rect x="110" y="66" width="840" height="38" fill="#1d2b1d" stroke="#7fd08a"/>
+  <text x="130" y="91" fill="#eee">1 PUNCH — six primaries, lap, pause/resume, close (D-23)</text>
+  <rect x="160" y="112" width="740" height="38" fill="#22281d" stroke="#a8b86a"/>
+  <text x="180" y="137" fill="#eee">2 TRAY — code / span / tag for the punch just made (D-29)</text>
+  <rect x="210" y="158" width="640" height="38" fill="#28241a" stroke="#c9a86a"/>
+  <text x="230" y="183" fill="#eee">3 SELECT / REFLECT — code list, dispositions, corrections</text>
+  <rect x="260" y="204" width="540" height="38" fill="#1a2228" stroke="#6cb4e0"/>
+  <text x="280" y="229" fill="#eee">4 TOTALS — today first, wider windows labelled</text>
+  <rect x="310" y="250" width="440" height="38" fill="#241a28" stroke="#b48ae0"/>
+  <text x="330" y="275" fill="#eee">5 HOST — anchor · export · archive (babb-sync)</text>
+ </g></svg>
+<p>Each layer is entered deliberately and left by the same gesture everywhere
+(both-single). A boundary punch is never hostage: from any deeper layer,
+both-single leaves and the punch stands; association is tray business and the
+tray yields. This is the bulla principle: the face is the impression on the
+outside — present state, minimum needed to trust it — the journal stays
+protected inside. A summary never pretends to be the whole record: unsynced,
+unanchored, or incomplete wears its own mark.</p>
+
+<h2>3 · Faces at true scale</h2>
+<div class="controls">Scale:
+<button data-s="1">1×</button><button data-s="2">2×</button>
+<button data-s="3" class="on">3×</button><button data-s="phys">physical ≈15.2mm</button></div>
+<p>Exact 128×128 canvases, integer nearest-neighbour only. Budget: header
+(state ≤7 chars + bare time) / rule / one big number (font 4) / ≤3 rows
+(font 2) / rule / one hint ≤20 chars (font 1). Lists: 4 items, filled cursor.
+SELECTED is a CODE row where relevant, not a permanent header.</p>
+<div class="grid" id="faces"></div>
+
+<h2>3b · Density variants — same 128×128, smaller type</h2>
+<p>Screen confirmed <b>128×128</b>; density comes from typography, not more
+pixels. These variants use small anti-aliased type (≈9–11px rows, 13px values)
+instead of the coarse bitmap-font budget above, fitting 6–8 legible rows.
+Trade-off stated plainly: more information per face, smaller targets for
+glance/sunlight — candidate for totals, lists, and history; punch faces stay
+large. On device this needs a smooth font (TFT_eSPI smooth-font / VLW), not
+fonts 1/2/4.</p>
+<div class="grid" id="density"></div>
+
+<h2>3c · Primary symbols — kind marks for dense lists</h2>
+<p>Words stay: headers, menu, totals, commit and fault faces keep
+WORK / LEARN / TEACH / RELATED / PAUSE / REST spelled out. Symbols earn
+their place only where the same column repeats row after row — TODAY,
+history, dense totals — where six spelled words crowd out code and
+duration. No emoji, no pictograms of objects: each mark is built from
+vocabulary the labs already use — the Bundy/Hollerith punch hole, the
+held bars and rest mark from the v5 family icons, ledger rules, linked
+boards (root + child, D-17), and the bare cuneiform wedge.
+Shape alone carries the meaning; colour is redundant, never the carrier.
+These are <b>kind</b> marks, distinct from the §1 provenance tokens
+(filled/hollow/dashed = punched/reported/planned): token says how the
+mark entered the record, symbol says what kind of time it was. The two
+columns never merge into one glyph.</p>
+<table>
+<tr><th>Primary</th><th>Mark</th><th>Why this shape</th><th>Confusion check at 9×9</th></tr>
+<tr><td><b>WORK</b></td><td>Filled square, square hole punched out of its centre</td>
+<td>The punch itself: Bundy card hole, Hollerith hole, v5 punch dot-in-square made solid. Work is the default, heaviest mark.</td>
+<td>Only fully filled mark; hole keeps it from reading as cursor/block</td></tr>
+<tr><td><b>LEARN</b></td><td>Bare wedge pointing down</td>
+<td>Receiving: impression pressed in. No tray/container — direction and colour are enough (owner, 2026-12-29).</td>
+<td>Mirror of TEACH; down vs up survives 9px and monochrome</td></tr>
+<tr><td><b>TEACH</b></td><td>Bare wedge pointing up</td>
+<td>Giving out: seal lifted. No tray/container. Pair with LEARN learned once, as one axis.</td>
+<td>Up vs down wedge survives 9px and monochrome</td></tr>
+<tr><td><b>RELATED</b></td><td>Two overlapping square outlines</td>
+<td>Linked boards: work nested in / beside the main board (D-17/D-22), neither filled — related counts, but is not the work itself.</td>
+<td>Outline-only and offset; cannot be mistaken for filled WORK</td></tr>
+<tr><td><b>PAUSE</b></td><td>Two vertical bars (held)</td>
+<td>Already the v5 held-bars family icon; held time, clock stopped, resumable. Nothing new to learn.</td>
+<td>Only paired bars; distinct from tally (tally groups in fives, in margin)</td></tr>
+<tr><td><b>REST</b></td><td>Semicircle resting on a ledger rule (horizon)</td>
+<td>Provided span, sun down, day rule drawn under it. The v5 rest cup was rejected at 9×9: it reads as a U and is less plain than the horizon mark.</td>
+<td>Only curved mark; curve + rule reads at arm's length</td></tr>
+</table>
+<p>Specimens below: each mark at 9×9 and 12×12 actual pixels (top-left,
+pixel-true on the 128 canvas) and enlarged nearest-neighbour from the
+9×9 bitmap — the bitmap is the design, not a scaled drawing. Firmware
+cost: six 9-byte bitmaps (one byte per row) in the UI pack; drawing is
+fillRect per set pixel, no font, no smooth-font dependency. First-use
+legend face (menu → HOW CODES READ) pairs each symbol with its word;
+after that the TODAY column is recognition, not recall.</p>
+<div class="grid" id="symbols"></div>
+<p><b>TODAY, dense:</b> symbol + code + duration per row, eight rows,
+total under double rule. Provenance is not shown per row here — TODAY
+aggregates kinds; the history face keeps the token column where
+punched/reported/planned matters. PAUSE row shows the held instance's
+code; REST carries no code unless a sanctioned BREAK span names one.</p>
+<div class="grid" id="today"></div>
+
+<h2>3d · Icon study — every mark the screens need</h2>
+<p>Same hyper-simple pixel language as §3c: <b>9×9, one bit, bitmap is the
+design</b>, no emoji, no object pictograms beyond the plainest ledger/clock
+shapes, no anti-aliasing dependency. Specimens are drawn in white on purpose:
+each mark must be distinct in <b>monochrome</b>; colour in use is redundant
+emphasis (green ok, amber waiting, red fault), never the only carrier.
+Words stay where a wrong guess costs something — menu entries, faults,
+commit, day-close confirmation. Icons serve repeated columns, status rows,
+list prefixes and hints, where the word has already been taught by the
+legend face. Firmware cost: one 9-byte bitmap per icon in the UI pack,
+drawn fillRect-per-pixel; the whole set below is under 300 bytes.</p>
+<table>
+<tr><th>Family</th><th>Icons</th><th>Rule</th></tr>
+<tr><td>Navigate</td><td>MENU · HOME · BACK · NEXT · PICK · NEW · LAP</td>
+<td>Arrows point the way the gesture moves; PICK is the filled diamond cursor, never a hand.</td></tr>
+<tr><td>Record</td><td>TOTALS · CODE · TAG · PROFILE · SEAL · CHECK</td>
+<td>Ledger shapes: bars for totals, hash for code, label for tag, seal only at commit.</td></tr>
+<tr><td>Provenance</td><td>REPORTED (hollow) · PLANNED (dashed)</td>
+<td>§1 tokens at icon size; punched stays the filled token/seal, never a third circle variant in the same column.</td></tr>
+<tr><td>Clock &amp; log</td><td>CLOCK · ANCHOR · LOG_OK · LOG_FULL · LOG_NO · EXPORT · ARCHIVE</td>
+<td>Clock = wall placement exists; anchor = the act of setting it. Log page fills as it fills; X page refuses.</td></tr>
+<tr><td>State &amp; fault</td><td>LOCK · SLEEP · BATTERY · WARNING · OVER · WAITING · POWER · UPDATE</td>
+<td>Fault icons pair with the fault word, always. OVER = arrow crossing the set line; WAITING = hourglass.</td></tr>
+<tr><td>People &amp; day</td><td>NEARBY (Bonjour) · DAY_CLOSE</td>
+<td>Nearby = dot with listening arcs, shares nothing by itself. Day-close = sealed token over double rule.</td></tr>
+</table>
+<p><b>Specimens:</b> enlarged 4× nearest-neighbour from the 9×9 bitmaps,
+white/monochrome. Confusion pairs checked by shape alone: CLOCK (hands)
+vs REPORTED (empty) vs PLANNED (dashed gaps) vs SEAL (tick inside);
+EXPORT (arrow leaving tray) vs OVER (arrow crossing filled bar);
+LOG_OK (ruled page) vs LOG_FULL (filled page) vs LOG_NO (crossed page);
+BACK/NEXT mirror; LEARN/TEACH bare wedges (§3c).</p>
+<div class="grid" id="icons"></div>
+<p><b>In use:</b> menu prefixes, home status row, host/export, nearby,
+locked/sleep. Icon + word together until recognition is proven in the
+pocket week; status-row icons may stand alone only where the face already
+states the condition in words nearby.</p>
+<div class="grid" id="iconuse"></div>
+
+<h2>4 · Failure faces — no silent states</h2>
+<p>Faults are faces, not serial output. Each says what happened, what is safe,
+and the one next act. Quiet zero is fine for held-count; faults, uncertainty,
+and discarded input are always visible.</p>
+<div class="grid" id="faults"></div>
+
+<h2>5 · What the architecture already guarantees — and what it does not</h2>
+<table>
+<tr><th>Mechanism (coded, host-proved)</th><th>UX consequence</th><th>Limit, stated plainly</th></tr>
+<tr><td>Append-only binary journal, stub-first, CRC chain, recovery to last good prefix, typed gaps, composite lap atomic (D-34/D-35)</td>
+<td>Seal is honest: committed means on flash, chain-verifiable on export</td>
+<td>512-mark core RAM table binds first (~10 days at 50/day) until archive/truncate; journal never wraps</td></tr>
+<tr><td>Sequencer lanes boundary &gt; disposition &gt; anchor &gt; facet &gt; model &gt; sync; bounded, loud refusal (D-32)</td>
+<td>Punch pre-empts everything; refusal is shown, never queued silently</td>
+<td>Host/mock proof; power-cut on physical flash not yet proved</td></tr>
+<tr><td>Occurrence latched at first stable edge; monotonic durations; anchor as journal mark</td>
+<td>Gesture-recognition latency never moves the boundary; dead time never invented</td>
+<td>Wall estimate same-boot only, minute resolution; drift/sleep unmeasured</td></tr>
+<tr><td>Tray facets write immediately citing the punch; correction = re-assertion (D-18/D-29)</td>
+<td>No undo needed; history never erased — ledger discipline in code</td>
+<td>Unconfirmed selection discarded on sleep/close — must be shown</td></tr>
+<tr><td>NO JOURNAL → writes refuse; open instance returns held after reboot</td>
+<td>Never RAM-only punches; never silently running</td>
+<td>Fault detail mostly in serial STATUS today — faces owed (above)</td></tr>
+<tr><td>UI v5 view-model, 45 faces, list grammar; stack fix 16K + static structs</td>
+<td>Depth exists; drawing must be re-cut to true-scale budget</td>
+<td>Bonjour view-only stub; digit-wheel, wall-window totals, real b asset owed; power behaviour unknown</td></tr>
+</table>
+
+<h2>6 · Phased plan — code, flash, proof</h2>
+<table>
+<tr><th>Phase</th><th>Work</th><th>Proof gate</th></tr>
+<tr><td><b>P0 Freeze baseline</b></td><td>Pin commit/binary/partition/vendor; host suites green; OBS-004 recorded</td><td>Reproducible build from clean clone</td></tr>
+<tr><td><b>P1 True-scale drawing</b></td><td>Re-cut firmware drawing to §3 budget: header/rule/big/≤3 rows/hint; seal+seq at commit; token provenance; fault faces §4; textWidth checks on device</td><td>Owner reads faces at arm's length, sunlight; no face exceeds budget</td></tr>
+<tr><td><b>P2 Bench ritual</b></td><td>Anchor → punch day → tray/code → rest/break → close → export, chain verified by babb-sync</td><td>Totals match the day; export verifies</td></tr>
+<tr><td><b>P3 Fault proof</b></td><td>Power-cut before stub / after stub / mid-mark / sector-skip; absent &amp; corrupt journal; 512 ceiling warnings; queue flood</td><td>Face — not serial — states each outcome correctly</td></tr>
+<tr><td><b>P4 Pocket week</b></td><td>Real daily use; capacity, tray, code-list, held friction logged same-day</td><td>Seven days, no silent state, no lost punch</td></tr>
+<tr><td><b>P5 Power</b></td><td>Measure active/screen-sleep/deep-sleep current, wake latch, brownout during NOR write, battery gauge</td><td>Numbers, not adjectives; sleep face ≠ claimed low power until measured</td></tr>
+<tr><td><b>P6 Deepen</b></td><td>Archive/truncate + carry-forward summary mark; digit-wheel; wall-filtered totals; genesis/identity/Bonjour radio; rotating Babb on locked screen (visual-trials)</td><td>Each addition preserves punch-first + visible failure</td></tr>
+</table>
+<p>Galactic reliability, translated: the same five marks, the same gestures,
+the same ledger line, on this device and the countless ones after — seams in
+the core, honesty on the face, proof at every phase. Enduring because there
+is almost nothing to break, and what can break says so.</p>
+
+<h2>Open questions for owner</h2>
+<ul>
+<li>Seal: brief stamp animation at commit, or static margin mark only?</li>
+<li>State word WORK vs COUNTING (WORK fits header; does it read as state?)</li>
+<li>Rest face: elapsed big + LEFT row, or LEFT big (countdown)?</li>
+<li>Font 2 rows outdoors vs font 4 with 2 rows — device-in-hand test in P1.</li>
+<li>Accent colour in sunlight, or white state + colour reserved for faults?</li>
+<li>Tally ticks under big number: current hour only, or drop entirely?</li>
+</ul>
+<p>Sources: scenario-h-plain-v5.html (45 faces), scenario-h-truescale.html,
+device/docs 01–08, OBS-003/OBS-004, D-16/D-18/D-23/D-24/D-29/D-32/D-34–D-38.
+Companion plan: device/docs/09-reliable-experience.md. No code changed by this lab.</p>
+
+<script>
+const F={1:{h:8,cw:6},2:{h:16,cw:10},4:{h:26,cw:15}};
+const W='#f2f2f2',DIM='#8a8a8a',RULE='#3a3a3a',SEAL='#c9a86a';
+function text(c,s,x,y,f,col,align){c.save();c.fillStyle=col;c.font='20px monospace';
+ const nat=c.measureText(s).width,tw=s.length*F[f].cw;let sx=x;
+ if(align==='r')sx=x-tw;if(align==='c')sx=x-tw/2;
+ c.translate(sx,y);c.scale(tw/nat,F[f].h/20);c.fillText(s,0,16);c.restore();}
+function rule(c,y,dbl){c.fillStyle=RULE;c.fillRect(4,y,120,1);if(dbl)c.fillRect(4,y+3,120,1);}
+function header(c,state,time,accent){text(c,state,4,2,2,accent);text(c,time,124,2,2,W,'r');rule(c,20);}
+function hint(c,s){rule(c,112);text(c,s,64,116,1,DIM,'c');}
+function row(c,l,v,y){text(c,l,4,y,2,DIM);text(c,v,124,y,2,W,'r');}
+function big(c,s,y,col){text(c,s,64,y,4,col||W,'c');}
+function token(c,x,y,kind,col){c.strokeStyle=col;c.fillStyle=col;c.lineWidth=2;
+ c.beginPath();if(kind==='planned')c.setLineDash([3,3]);c.arc(x,y,6,0,7);
+ if(kind==='punched')c.fill();else c.stroke();c.setLineDash([]);}
+function prov(c,kind,label,col){token(c,11,32,kind,col);text(c,label,22,26,1,col);}
+function seal(c,x,y){c.strokeStyle=SEAL;c.lineWidth=2;c.beginPath();c.arc(x,y,7,0,7);c.stroke();
+ c.beginPath();c.moveTo(x-3,y);c.lineTo(x-1,y+3);c.lineTo(x+4,y-4);c.stroke();}
+function tally(c,x,y,n){c.strokeStyle=DIM;c.lineWidth=2;
+ for(let i=0;i<n;i++){const gx=x+Math.floor(i/5)*26+(i%5)*5;
+  c.beginPath();if(i%5===4){c.moveTo(gx-22,y+9);c.lineTo(gx+2,y-1);}
+  else{c.moveTo(gx,y);c.lineTo(gx,y+9);}c.stroke();}}
+function list(c,items,cursor,accent){items.forEach((it,i)=>{const y=28+i*20;
+ if(i===cursor){c.fillStyle=accent;c.fillRect(2,y-2,124,19);text(c,it,8,y,2,'#000');}
+ else text(c,it,8,y,2,W);});}
+const G='#7fd08a',A='#e0b34c',B='#6cb4e0',R='#e06c5c';
+const faces=[
+ ['Home — ready','Glance layer: today WORK big, related/held rows, last sealed punch in margin.',c=>{
+   header(c,'READY','19:08',G);text(c,'WORK TODAY',64,26,1,DIM,'c');big(c,'5:12',38);
+   row(c,'RELATED','0:48',72);row(c,'HELD','0:20',92);seal(c,11,104);text(c,'#14',22,100,1,DIM);
+   hint(c,'L start   both menu');}],
+ ['Counting — WORK','Filled token = punched. Elapsed big, tally of laps, code row.',c=>{
+   header(c,'WORK','19:08',G);prov(c,'punched','PUNCHED',G);tally(c,82,27,7);big(c,'1:24:36',42);
+   row(c,'CODE','A-104',76);row(c,'LAP','12:04',94);
+   hint(c,'L lap   R pause');}],
+ ['Sealed — commit moment','The seal stamps once with punch number, then face returns to ready/counting.',c=>{
+   header(c,'WORK','19:08',G);seal(c,64,44);text(c,'#15',64,66,2,SEAL,'c');
+   text(c,'WORK A-104',64,88,2,W,'c');hint(c,'sealed 19:08');}],
+ ['Held — PAUSE','Held is a state, never counted as work. Since-when shown.',c=>{
+   header(c,'HELD','19:08',A);big(c,'0:20:14',34,A);
+   row(c,'WORK','A-104',72);row(c,'SINCE','18:48',92);hint(c,'R resume');}],
+ ['Rest / break','Elapsed big, SET / LEFT rows; OVER in red past set time. Sanctioned span labelled.',c=>{
+   header(c,'BREAK','19:08',B);big(c,'12:04',34);
+   row(c,'SET','30:00',72);row(c,'LEFT','17:56',92);hint(c,'R end break');}],
+ ['Reported — hollow token','Made up afterwards, labelled forever. Never dressed as punched.',c=>{
+   header(c,'REPORT','19:08',A);prov(c,'reported','REPORTED',A);big(c,'0:45',42);
+   row(c,'WORK','B-22',76);row(c,'WHEN','YEST',94);hint(c,'R-hold seal report');}],
+ ['Menu','Four words, filled cursor. Depth one deliberate step down.',c=>{
+   header(c,'MENU','19:08',G);list(c,['TOTALS','PICK CODE','NEARBY','CLOSE DAY'],0,G);
+   hint(c,'R next   R-hold pick');}],
+ ['Pick code — tray','Recent-first recognition, none first, new last. Punch already sealed.',c=>{
+   header(c,'CODE','19:08',G);list(c,['-- none --','A-104','B-22','new...'],1,G);
+   hint(c,'R next   R-hold pick');}],
+ ['Totals — today','Ledger rows, double rule over total. R pages code/tag/master.',c=>{
+   header(c,'TOTALS','19:08',G);row(c,'WORK','5:12',28);row(c,'RELATED','0:48',46);
+   row(c,'HELD','0:20',64);rule(c,84,true);row(c,'WORK+REL','6:00',90);
+   hint(c,'TODAY   R next view');}],
+ ['Sleep — running','Time, date, the one running thing. Wake press consumed, shown on wake.',c=>{
+   big(c,'19:08',30);text(c,'TUE 29 DEC',64,64,2,DIM,'c');
+   token(c,24,94,'punched',G);text(c,'WORK 1:24',38,86,2,G);}],
+ ['Locked — day closed','Double rule: the day is totalled and sealed. Reopen is a mark.',c=>{
+   header(c,'LOCKED','19:08',A);text(c,'WORK TODAY',64,26,1,DIM,'c');big(c,'5:12',38);
+   rule(c,68,true);row(c,'HELD','0:20',76);row(c,'PUNCHES','14',96);
+   hint(c,'both-hold reopen');}],
+ ['No clock — unanchored','Honest absence: durations count, wall time never invented.',c=>{
+   header(c,'READY','--:--',A);text(c,'WORK TODAY',64,26,1,DIM,'c');big(c,'5:12',38);
+   row(c,'CLOCK','NOT SET',72);row(c,'HELD','0:20',92);
+   hint(c,'plug in: babb-sync');}],
+];
+const faults=[
+ ['NO LOG','Writes refuse. No RAM-only punches, ever.',c=>{
+   header(c,'NO LOG','19:08',R);big(c,'STOP',38,R);
+   text(c,'CAN\'T RECORD',64,76,2,W,'c');text(c,'nothing kept',64,94,1,DIM,'c');
+   hint(c,'plug in / service');}],
+ ['LOG FULL / EXPORT','Warned well before 512-mark ceiling; punch refusal is loud.',c=>{
+   header(c,'FULL','19:08',R);big(c,'512',38,R);
+   row(c,'MARKS','512',72);row(c,'SAFE','EXPORT',92);hint(c,'babb-sync export');}],
+ ['RECOVERED — gap','Boot tells what was lost: gap/torn tail, export advised.',c=>{
+   header(c,'RECOVER','19:08',A);big(c,'#14',38,A);
+   row(c,'GAP','1',72);row(c,'KEPT','TO #14',92);hint(c,'R ok   export soon');}],
+ ['CAN\'T RECORD','Refusal at the gesture, with reason. Never silent.',c=>{
+   header(c,'REFUSED','19:08',R);big(c,'NO',38,R);
+   text(c,'QUEUE FULL',64,76,2,W,'c');text(c,'punch not kept',64,94,1,DIM,'c');
+   hint(c,'wait, punch again');}],
+ ['OVER — break','Past set span: excess counts, labelled, not shamed.',c=>{
+   header(c,'OVER','19:08',R);big(c,'4:12',34,R);
+   row(c,'SET','30:00',72);row(c,'OVER BY','4:12',92);hint(c,'R end break');}],
+ ['WAITING ON YOU','Tray/tag window closing is visible; punching never blocked.',c=>{
+   header(c,'TAG?','19:08',A);big(c,'0:42',34,A);
+   row(c,'PUNCH','#15',72);row(c,'CODE','NONE',92);hint(c,'both pick code');}],
+];
+function mount(id,arr){const host=document.getElementById(id);
+ arr.forEach(([name,cap,draw])=>{const d=document.createElement('div');d.className='face';
+  d.innerHTML=`<canvas width="128" height="128"></canvas><div class="cap"><b>${name}</b> — ${cap}</div>`;
+  host.appendChild(d);const c=d.querySelector('canvas').getContext('2d');
+  c.fillStyle='#000';c.fillRect(0,0,128,128);draw(c);});}
+
+/* Density variants: real small AA type on the same 128 canvas. */
+function dt(c,s,x,y,px,col,align,weight){c.save();c.fillStyle=col;
+ c.font=(weight||600)+' '+px+'px system-ui,sans-serif';c.textAlign=align||'left';
+ c.textBaseline='top';c.fillText(s,x,y);c.restore();}
+function dhead(c,state,time,accent){dt(c,state,5,4,13,accent);dt(c,time,123,4,13,W,'right');rule(c,21);}
+function drow(c,l,v,y,col){dt(c,l,5,y,10,DIM);dt(c,v,123,y-1,12,col||W,'right');}
+function dhint(c,s){rule(c,112);dt(c,s,64,116,9,DIM,'center',500);}
+const density=[
+ ['Dense totals — today','Eight rows: kinds, held, rest, punches, total under double rule.',c=>{
+   dhead(c,'TOTALS','19:08',G);
+   drow(c,'WORK','5:12',24);drow(c,'RELATED','0:48',36);drow(c,'LEARN','0:30',48);
+   drow(c,'TEACH','0:15',60);drow(c,'HELD','0:20',72);drow(c,'REST','0:45',84);
+   rule(c,96,true);drow(c,'WORK+REL','6:00',100);dhint(c,'TODAY · R next view');}],
+ ['Dense code list','Seven codes visible, recent-first, cursor filled.',c=>{
+   dhead(c,'PICK CODE','19:08',G);
+   ['-- none --','A-104','A-105','B-22','B-31','C-7','new...'].forEach((it,i)=>{
+     const y=25+i*12;if(i===1){c.fillStyle=G;c.fillRect(2,y-1,124,12);dt(c,it,8,y,10,'#000');}
+     else dt(c,it,8,y,10,W);});
+   dhint(c,'R next · R-hold pick');}],
+ ['Dense history — token column','Tokens aligned in one column, each labelled by provenance + code + time.',c=>{
+   dhead(c,'TODAY','19:08',G);
+   [['punched','WORK A-104','08:02',G],['punched','LAP A-104','09:15',G],
+    ['reported','WORK B-22','10:40',A],['punched','REST','12:00',B],
+    ['planned','TEACH C-7','14:00',B],['punched','WORK A-104','13:05',G]].forEach((r,i)=>{
+     const y=27+i*14;token(c,11,y+5,r[0],r[3]);dt(c,r[1],22,y,10,W);dt(c,r[2],123,y,10,DIM,'right');});
+   dhint(c,'token = provenance');}],
+ ['Dense home','State, big today, four rows, last seal — glance plus context.',c=>{
+   dhead(c,'READY','19:08',G);dt(c,'WORK TODAY',64,25,9,DIM,'center',500);
+   dt(c,'5:12',64,35,30,W,'center',700);
+   drow(c,'RELATED','0:48',72);drow(c,'HELD','0:20',85);drow(c,'LAST','#14 18:48',98);
+   dhint(c,'L start · both menu');}],
+];
+/* Primary kind symbols: bitmaps are the design. 9x9 for dense rows,
+   12x12 for header/legend size. '#' = set pixel. */
+const SYM9={
+WORK:[".........",".#######.",".#######.",".##...##.",".##...##.",".##...##.",".#######.",".#######.","........."],
+LEARN:[".........",".#######.",".#######.","..#####..","..#####..","...###...","...###...","....#....","........."],
+TEACH:[".........","....#....","...###...","...###...","..#####..","..#####..",".#######.",".#######.","........."],
+RELATED:[".####....",".#..#....",".#..####.",".####..#.","....#...#","....#...#","....#####",".........","........."],
+PAUSE:["..##.##..","..##.##..","..##.##..","..##.##..","..##.##..","..##.##..","..##.##..","..##.##..","..##.##.."],
+REST:[".........","...###...","..#####..",".#######.","#########",".........","#########",".........","........."]};
+const SYM12={
+WORK:["............",".##########.",".##########.",".##########.",".###....###.",".###....###.",".###....###.",".###....###.",".##########.",".##########.",".##########.","............"],
+LEARN:["............",".##########.",".##########.","..########..","..########..","...######...","...######...","....####....","....####....",".....##.....","............","............"],
+TEACH:["............",".....##.....","....####....","....####....","...######...","...######...","..########..","..########..",".##########.",".##########.","............","............"],
+RELATED:[".######.....",".#....#.....",".#....######",".#....#....#",".######....#","......#....#","......#....#","......######","............","............","............","............"],
+PAUSE:["..###..###..","..###..###..","..###..###..","..###..###..","..###..###..","..###..###..","..###..###..","..###..###..","..###..###..","..###..###..","..###..###..","..###..###.."],
+REST:["............","....####....","...######...","..########..",".##########.","############","............","############","............","............","............","............"]};
+function sym(c,name,x,y,size,col,scale){const bmp=(size===12?SYM12:SYM9)[name],k=scale||1;
+ c.fillStyle=col;bmp.forEach((r,j)=>{[...r].forEach((p,i)=>{
+  if(p==='#')c.fillRect(x+i*k,y+j*k,k,k);});});}
+const SYMCOL={WORK:G,LEARN:B,TEACH:'#b48ae0',RELATED:'#a8b86a',PAUSE:A,REST:B};
+const symbols=Object.keys(SYM9).map(name=>[
+ name+' symbol','9×9 and 12×12 actual pixels top-left; enlarged from 9×9 bitmap.',c=>{
+  sym(c,name,6,6,9,SYMCOL[name]);sym(c,name,24,4,12,SYMCOL[name]);
+  dt(c,'9×9',6,18,8,DIM);dt(c,'12×12',24,18,8,DIM);
+  sym(c,name,28,34,9,SYMCOL[name],8);
+  dt(c,name,64,112,12,W,'center',700);}]);
+const today=[
+ ['TODAY — symbols','Symbol + code + duration, eight rows; words retained in header/hint.',c=>{
+   dhead(c,'TODAY','19:08',G);
+   [['WORK','A-104','1:24'],['RELATED','A-104','0:48'],['LEARN','C-7','0:30'],
+    ['TEACH','C-7','0:15'],['PAUSE','A-104','0:20'],['REST','—','0:45'],
+    ['WORK','B-22','2:10'],['LEARN','—','0:12']].forEach((r,i)=>{
+     const y=25+i*11;sym(c,r[0],6,y,9,SYMCOL[r[0]]);
+     dt(c,r[1],22,y,10,W);dt(c,r[2],123,y-1,12,W,'right');});
+   rule(c,96,true);drow(c,'WORK+REL','4:22',100);dhint(c,'R next · both menu');}],
+ ['Legend — first use','HOW CODES READ: symbol paired with word until recognition is learned.',c=>{
+   dhead(c,'SYMBOLS','19:08',G);
+   Object.keys(SYM9).forEach((name,i)=>{const y=26+i*14;
+     sym(c,name,8,y,9,SYMCOL[name]);dt(c,name,26,y,11,W);});
+   dhint(c,'words stay in menu');}],
+];
+/* Icon study: 9x9 one-bit bitmaps, monochrome-distinct. */
+const ICON9={
+MENU:[".........",".#######.",".........",".#######.",".........",".#######.",".........",".........","........."],
+HOME:["....#....","...###...","..#####..",".#######.",".##...##.",".##.#.##.",".##...##.",".........","........."],
+BACK:[".........","....#....","...##....","..###....",".########","..###....","...##....","....#....","........."],
+NEXT:[".........","....#....","....##...","....###..","########.","....###..","....##...","....#....","........."],
+PICK:["....#....","...###...","..#####..",".#######.","####.####",".#######.","..#####..","...###...","....#...."],
+NEW:["....#....","....#....","....#....",".#######.",".#######.","....#....","....#....",".........","........."],
+LAP:[".#.......",".######..",".#######.",".######..",".#.......",".#.......",".#.......",".........","........."],
+TOTALS:[".........",".......##",".......##","....##.##","....##.##",".##.##.##",".##.##.##","#########","........."],
+CODE:[".........","..#..#...","..#..#...",".######..","..#..#...",".######..","..#..#...","..#..#...","........."],
+TAG:[".........",".#####...",".#....##.",".#.#....#",".#....##.",".#####...",".........",".........","........."],
+PROFILE:["...###...","..#...#..","..#...#..","...###...",".........","..#####..",".#######.","#########","........."],
+SEAL:["...###...","..#...#..",".#.....#.",".#....#.#",".#.#.#..#",".#..#...#","..#...#..","...###...","........."],
+CHECK:["........#",".......##","......##.","#....##..","##..##...",".####....","..##.....",".........","........."],
+REPORTED:["...###...","..#...#..",".#.....#.",".#.....#.",".#.....#.",".#.....#.","..#...#..","...###...","........."],
+PLANNED:["...###...",".........",".#.....#.",".#.....#.",".........",".#.....#.",".........","...###...","........."],
+CLOCK:["...###...","..#...#..",".#..#..#.",".#..#..#.",".#..###.#",".#.....#.","..#...#..","...###...","........."],
+ANCHOR:["....#....","...#.#...","....#....",".#######.","....#....","....#....","#...#...#",".#..#..#.","..#####.."],
+LOG_OK:[".#######.",".#.....#.",".#.###.#.",".#.....#.",".#.###.#.",".#...#.#.",".#..##.#.",".#######.","........."],
+LOG_FULL:[".#######.",".#######.",".##...##.",".#######.",".#######.",".##...##.",".#######.",".#######.","........."],
+LOG_NO:[".#######.",".#.....#.",".#.#.#.#.",".#..#..#.",".#.#.#.#.",".#.....#.",".#######.",".........","........."],
+EXPORT:["....#....","...###...","..#.#.#..","....#....","....#....","#.......#","#.......#","#########","........."],
+ARCHIVE:[".#######.","#########",".#.....#.",".#.###.#.",".#.....#.",".#.....#.",".#######.",".........","........."],
+LOCK:["...###...","..#...#..","..#...#..",".#######.",".#######.",".###.###.",".###.###.",".#######.","........."],
+SLEEP:[".....###.","...##....","..#......",".#.......",".#.......","..#......","...##....",".....###.","........."],
+BATTERY:[".........",".######..",".#....###",".#.##..##",".#.##..##",".#....###",".######..",".........","........."],
+WARNING:["....#....","...#.#...","...#.#...","..#.#.#..","..#.#.#..",".#.....#.",".#..#..#.","#########","........."],
+OVER:["....#....","...###...","....#....","#########","...###...","...###...","...###...","#########","........."],
+WAITING:[".#######.",".#.....#.","..#...#..","...#.#...","....#....","...#.#...","..#...#..",".#.....#.",".#######."],
+POWER:["....#....","....#....",".#..#..#.",".#.....#.",".#.....#.",".#.....#.",".##...##.","...###...","........."],
+UPDATE:["...###.#.",".##...###",".#.....#.",".#.......",".#.......",".#.....#.",".##...##.","...###...","........."],
+NEARBY:[".........","..#...#..",".#.....#.","#.......#","#...#...#","#.......#",".#.....#.","..#...#..","........."],
+DAY_CLOSE:["...###...","..#####..","..#####..","...###...",".........","#########",".........","#########","........."]};
+function icon(c,name,x,y,col,scale){const k=scale||1;c.fillStyle=col;
+ ICON9[name].forEach((r,j)=>{[...r].forEach((p,i)=>{
+  if(p==='#')c.fillRect(x+i*k,y+j*k,k,k);});});}
+const iconNames=Object.keys(ICON9),icons=[];
+for(let g=0;g<iconNames.length;g+=6){const chunk=iconNames.slice(g,g+6);
+ icons.push(['Icons '+(g/6+1)+' — '+chunk.join(' '),
+  '9×9 bitmaps enlarged 4×, monochrome.',c=>{
+   chunk.forEach((name,i)=>{const x=12+(i%2)*60,y=4+Math.floor(i/2)*42;
+    icon(c,name,x,y,W,4);dt(c,name,x+18,y+37,7,DIM,'center',600);});}]);}
+const iconuse=[
+ ['Menu — icon + word','Prefixes teach recognition; words remain.',c=>{
+   dhead(c,'MENU','19:08',G);
+   [['TOTALS','TOTALS'],['CODE','PICK CODE'],['NEARBY','NEARBY'],['DAY_CLOSE','CLOSE DAY']]
+   .forEach((r,i)=>{const y=28+i*20;if(i===0){c.fillStyle=G;c.fillRect(2,y-3,124,19);}
+    icon(c,r[0],8,y,i===0?'#000':G);dt(c,r[1],26,y,11,i===0?'#000':W);});
+   dhint(c,'R next · R-hold pick');}],
+ ['Home — status row','Log ok, clock set, battery: icons beside the words that state it.',c=>{
+   dhead(c,'READY','19:08',G);dt(c,'WORK TODAY',64,25,9,DIM,'center',500);
+   dt(c,'5:12',64,35,30,W,'center',700);
+   icon(c,'LOG_OK',14,78,G);dt(c,'LOG OK',28,78,10,W);
+   icon(c,'CLOCK',70,78,G);dt(c,'SET',84,78,10,W);
+   icon(c,'BATTERY',14,94,W);dt(c,'LAST #14',28,94,10,DIM);
+   dhint(c,'L start · both menu');}],
+ ['Host — export','Export icon large; archive and anchor as rows with words.',c=>{
+   dhead(c,'HOST','19:08',B);icon(c,'EXPORT',46,28,B,4);
+   icon(c,'ARCHIVE',14,78,W);dt(c,'ARCHIVE',28,78,10,W);
+   icon(c,'ANCHOR',14,94,W);dt(c,'SET CLOCK',28,94,10,W);
+   dhint(c,'plug in: babb-sync');}],
+ ['Nearby — listening','Arcs mean listening only; looking shares nothing.',c=>{
+   dhead(c,'NEARBY','19:08',B);icon(c,'NEARBY',46,26,B,4);
+   dt(c,'LISTENING',64,70,11,W,'center',700);
+   dt(c,'nothing shared',64,86,9,DIM,'center',500);
+   dhint(c,'both leave');}],
+ ['Locked / sleep','Lock and moon with the day total; reopen is a mark.',c=>{
+   dhead(c,'LOCKED','19:08',A);icon(c,'LOCK',20,30,A,4);icon(c,'SLEEP',72,30,B,4);
+   dt(c,'WORK 5:12',64,78,13,W,'center',700);rule(c,94,true);
+   dt(c,'day sealed',64,100,9,DIM,'center',500);dhint(c,'both-hold reopen');}],
+];
+mount('faces',faces);mount('density',density);mount('symbols',symbols);
+mount('today',today);mount('icons',icons);mount('iconuse',iconuse);mount('faults',faults);
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('canvas').forEach(cv=>{
+  if(b.dataset.s==='phys'){cv.style.width='15.2064mm';cv.style.height='15.2064mm';}
+  else{cv.style.width=(128*b.dataset.s)+'px';cv.style.height=(128*b.dataset.s)+'px';}});
+ document.querySelectorAll('[data-s]').forEach(x=>x.classList.toggle('on',x===b));});
+</script></body></html>
