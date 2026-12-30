@@ -10,6 +10,7 @@ extern "C" {
 #include "../../port/view.h"
 #include "../../port/app.h"
 #include "../../port/grid.h"
+#include "../../port/ui.h"
 #include "../../port/flash_journal.h"
 }
 #include "storage_flash.h"
@@ -38,30 +39,59 @@ static void print_status(){
 /* Wall placement comes from the anchor journal mark via
  * app_wall_estimate (same boot only); no volatile date/time. */
 static uint64_t mono_ms(){ return (uint64_t)esp_timer_get_time()/1000; }
+/* UI v5 drawing: telemetry plain, bold state top-right, family
+ * icon glyph + section colour left edge, NOW + SELECTED always.
+ * Babb 'b' mark: placeholder 1-bit bitmap (real mark asset owed
+ * from visual-trials); shape only, no meaning recorded. */
+static const uint8_t b_mark[]={0x60,0x60,0x60,0x60,0x7c,0x66,0x66,0x7c,
+  0x66,0x66,0x66,0x7c,0x60,0x60,0x00,0x00}; /* 8x16 'b' stem+bowl */
+static void draw_icon(ui_icon ic,uint16_t col){
+    tft.drawRect(2,2,12,12,col);
+    tft.setTextColor(col,TFT_BLACK);tft.setTextDatum(MC_DATUM);
+    const char*g=ic==UI_ICON_PUNCH?"o":ic==UI_ICON_HELD?"||":
+      ic==UI_ICON_MOON?"C":ic==UI_ICON_LOCK?"#":ic==UI_ICON_FAULT?"!":
+      ic==UI_ICON_NEARBY?"~":ic==UI_ICON_TOTALS?"=":ic==UI_ICON_TAG?">":"*";
+    tft.drawString(g,8,8,1);}
 static void draw(){
-    if(app.mode==APP_GRID){ grid_view gv; grid_view_build(&app.grid,&gv);
-        tft.fillScreen(TFT_BLACK); tft.setTextColor(TFT_WHITE,TFT_BLACK);
-        tft.setTextDatum(MC_DATUM);
-        tft.drawString(gv.line_title,64,14,2);
-        tft.drawString(gv.line_prefix,64,32,2);
-        for(int i=0;i<3;i++) tft.drawString(gv.line_cand[i],64,50+i*14,2);
-        for(int r=0;r<3;r++) tft.drawString(gv.line_grid[r],64,96+r*12,1);
-        return; }
-    babb_view v;
-    const char *ov = !journal_ok ? "NO JOURNAL"
-                   : app.mode==APP_REST_SELECT ? "REST? L=rest R=BREAK"
-                   : app.mode==APP_LOCKED ? "locked both-hold" : 0;
-    char date_str[24]="",time_str[16]=""; int wall_minute=-1;
-    app_wall_estimate(&app,mono_ms(),date_str,sizeof date_str,
-                      time_str,sizeof time_str,&wall_minute);
-    view_build(&core,mono_ms(),date_str,time_str,wall_minute,0,ov,&v);
-    tft.fillScreen(TFT_BLACK); tft.setTextColor(TFT_WHITE,TFT_BLACK);
-    tft.setTextDatum(MC_DATUM);
-    tft.drawString(v.line_date,64,24,2);
-    tft.drawString(v.line_time,64,44,4);
-    tft.drawString(v.line_frame,64,68,2);   /* today framing D-28 */
-    tft.drawString(v.line_state,64,88,2);
-    tft.drawString(v.line_totals,64,106,1);
+    ui_context ctx; char date_buf[24]="",time_buf[16]="";
+    int log_full=journal_ok&&bjf_free(&journal)<200;
+    app_ui_context(&app,mono_ms(),journal_ok,log_full,&ctx,date_buf,time_buf);
+    /* rest/break counters from running REST instance */
+    if(app.running&&app.running_cls==BABB_REST&&core.n_marks){
+        ctx.rest_elapsed_ms=mono_ms()-core.marks[core.n_marks-1].tick_occ;
+        ctx.rest_set_min=core.marks[core.n_marks-1].provided_min;
+        ctx.rest_sanctioned=core.marks[core.n_marks-1].sanctioned;}
+    ui_face face=app_current_face(&app,journal_ok,log_full);
+    if(face==UI_FACE_REST&&ctx.rest_sanctioned)
+        face=(ctx.rest_set_min&&ctx.rest_elapsed_ms>(uint64_t)ctx.rest_set_min*60000)
+             ?UI_FACE_BREAK_OVER:UI_FACE_BREAK;
+    ui_model m; ui_build(face,&core,&ctx,
+        (app.mode==APP_MENU||app.mode==APP_CODE_LIST||
+         app.mode==APP_TOTALS||app.mode==APP_NEARBY)?&app.list:0,&m);
+    tft.fillScreen(TFT_BLACK);
+    tft.fillRect(0,0,3,128,m.color565); /* section colour */
+    draw_icon(m.icon,m.color565);
+    tft.setTextDatum(TR_DATUM);tft.setTextColor(TFT_WHITE,TFT_BLACK);
+    tft.drawString(m.state,126,2,2);tft.drawString(m.state,125,2,2); /* bold */
+    tft.setTextDatum(TL_DATUM);tft.setTextColor(TFT_GREEN,TFT_BLACK);
+    tft.drawString(m.now,16,16,1);tft.drawString(m.selected,16,26,1);
+    if(face==UI_FACE_START_HOLD||face==UI_FACE_START_AUTO){
+        tft.drawBitmap(52,36,b_mark,8,16,TFT_GREEN);
+        tft.setTextDatum(MC_DATUM);tft.drawString("BABB",64,66,4);
+        tft.drawString("hold both",64,92,2);return;}
+    if(m.big[0]){tft.setTextDatum(MC_DATUM);tft.setTextColor(TFT_WHITE,TFT_BLACK);
+        tft.drawString(m.big,64,48,4);}
+    tft.setTextDatum(TL_DATUM);tft.setTextColor(TFT_WHITE,TFT_BLACK);
+    int y=m.big[0]?68:40;
+    for(int i=0;i<UI_LINES&&y<112;i++){if(m.lines[i][0])tft.drawString(m.lines[i],8,y,1);y+=10;}
+    if(m.has_list){int start=(int)m.list.cursor-2;if(start<0)start=0;
+        for(int i=start;i<(int)m.list.n&&i<start+5;i++){
+            char row[24];snprintf(row,sizeof row,"%s %s",
+                i==(int)m.list.cursor?">":" ",m.list.items[i]);
+            tft.setTextColor(i==(int)m.list.cursor?TFT_YELLOW:TFT_WHITE,TFT_BLACK);
+            tft.drawString(row,8,62+(i-start)*11,2);}}
+    tft.setTextColor(TFT_DARKGREY,TFT_BLACK);tft.setTextDatum(BL_DATUM);
+    tft.drawString(m.hint,6,127,1);
 }
 void setup(){
     Serial.begin(115200);
@@ -80,6 +110,7 @@ void setup(){
             core.next_seq=journal.max_seq+1; /* gap seqs never reused */
     }
     app_init(&app,&core); app_restore_state(&app); gesture_init(&gc);
+    app.mode=APP_START; /* b mark, both-hold past it */
     print_status();
     draw();
 }
@@ -88,7 +119,13 @@ void loop(){
     int pins[2]={0,47};
     for(int b=0;b<2;b++){ int l=digitalRead(pins[b]);
         if(l!=lvl[b]){ lvl[b]=l; gesture_edge(&gc,b,l==LOW,mono_ms()); } }
-    while(gesture_poll(&gc,mono_ms(),&g)){ app_gesture(&app,&g); draw(); }
+    static uint64_t last_act=0,last_draw=0;
+    while(gesture_poll(&gc,mono_ms(),&g)){ app_gesture(&app,&g);
+        last_act=mono_ms(); draw(); }
+    if(app.mode!=APP_START&&!app.sleeping&&mono_ms()-last_act>60000){
+        app.sleeping=1;app.mode=APP_SLEEP;draw();} /* sleep face */
+    if(mono_ms()-last_draw>1000){last_draw=mono_ms();
+        if(app.running||app.mode==APP_SLEEP)draw();}
     /* USB serial: "ANCHOR <epoch_min> <tz_offset_min>" (babb-sync;
      * recorded as journal mark), "EXPORT"
      * (streaming JSONL from the journal partition), "STATUS", or

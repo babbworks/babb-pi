@@ -68,7 +68,9 @@ int main(void){
     { char buf[8192]; int n=app_export_jsonl(&a,buf,sizeof buf);
       CHECK(n>0&&strstr(buf,"\"seq\":1")&&strstr(buf,"\"wall\":29976387")); }
     o.kind=G_BOTH_HOLD;o.tick_occ=310000;o.tick_commit=310600; app_gesture(&a,&o);
-    CHECK(a.mode==APP_LOCKED&&!a.session_open);
+    CHECK(a.mode==APP_DAY_CLOSE);
+    o.kind=G_RHOLD; app_gesture(&a,&o);
+    CHECK(a.mode==APP_LOCKED&&!a.session_open&&a.day_closed);
     storage_file_close(&sf);
     printf("port: %d checks, %d failures\n",checks,fails);
     return fails?1:0;

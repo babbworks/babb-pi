@@ -11,7 +11,10 @@ extern "C" {
 #include "../core/babb.h"
 #include "gesture.h"
 #include "grid.h"
-typedef enum { APP_NORMAL=0, APP_REST_SELECT, APP_HOME, APP_LOCKED, APP_GRID } app_mode;
+#include "ui.h"
+typedef enum { APP_NORMAL=0, APP_REST_SELECT, APP_HOME, APP_LOCKED,
+ APP_CODE_LIST, APP_GRID=APP_CODE_LIST, APP_MENU, APP_TOTALS,
+ APP_SLEEP, APP_DAY_CLOSE, APP_NEARBY, APP_START } app_mode;
 typedef struct {
     babb_core *core;
     uint32_t running;      /* current instance, 0 none */
@@ -20,7 +23,10 @@ typedef struct {
     app_mode mode;
     uint64_t rest_occ;     /* latched REST selection occurrence */
     int session_open;
-    babb_grid grid;
+    babb_grid grid; /* legacy, superseded by code list (UI v5) */
+    ui_list list; char codes[64][8]; unsigned n_codes;
+    char selected_code[8]; int totals_window; int day_closed;
+    int sleeping; uint64_t sleep_since; int started;
     /* Last anchor placement (journal mark, replay-restored).
      * wall_epoch_min 0 = never anchored. Estimate is only valid
      * in anchor_boot: monotonic ticks do not cross boots, and
@@ -52,6 +58,10 @@ uint32_t app_usb_anchor(babb_app *a, uint64_t occ, uint64_t commit,
 int app_wall_estimate(const babb_app *a, uint64_t now_tick,
                       char *date, unsigned date_cap,
                       char *time, unsigned time_cap, int *minute_of_day);
+ui_face app_current_face(const babb_app *a,int journal_ok,int log_full);
+void app_ui_context(const babb_app *a,uint64_t now_tick,int journal_ok,
+                    int log_full,ui_context *ctx,char *date_buf,
+                    char *time_buf);
 int app_export_jsonl(const babb_app *a, char *buf, unsigned cap);
 #ifdef __cplusplus
 }

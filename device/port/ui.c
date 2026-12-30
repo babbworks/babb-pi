@@ -1,0 +1,281 @@
+#include "ui.h"
+#include "view.h"
+#include <string.h>
+#include <stdio.h>
+static const char *face_names[]={"","START","START","NO LOG","MAKE LOG",
+"READY","POWER BACK","WAKE","SLEEP","SLEEP","ARCHIVED","UPDATED",
+"NO CLOCK","TODAY","MENU","COUNTING","LAP","HELD","REST?","REST",
+"BREAK","OVER","PICK CODE","TAG","CODES","TOTALS","BY CODE","BY TAG",
+"COMBO","MASTER","ALL TIME","THIS WEEK","THIS MONTH","NEARBY","NEARBY",
+"NEARBY","ASK","WAITING","ASKED","GRANTED","CLOSE DAY?","CLOSED",
+"REOPEN","CLOCK SET","NO LOG","LOG FULL"};
+const char *ui_face_name(ui_face f){return (f>=1&&f<=45)?face_names[f]:"?";}
+static const char *icon_names[]={"mark","log","power","archive","update",
+"moon","home","menu","punch","lap","held","rest","tag","code","totals",
+"nearby","lock","clock","fault"};
+const char *ui_icon_name(ui_icon i){return (i>=0&&i<=18)?icon_names[i]:"?";}
+void ui_fmt_dur(uint64_t ms,char*buf,unsigned cap){
+    uint64_t s=ms/1000;
+    snprintf(buf,cap,"%llu:%02llu:%02llu",(unsigned long long)(s/3600),
+      (unsigned long long)((s/60)%60),(unsigned long long)(s%60));}
+static void fmt_min(uint64_t ms,char*buf,unsigned cap){
+    snprintf(buf,cap,"%llum",(unsigned long long)(ms/60000));}
+void ui_list_init(ui_list*l,const char*const*items,unsigned n){
+    unsigned i; memset(l,0,sizeof *l);
+    if(n>UI_LIST_MAX)n=UI_LIST_MAX;
+    l->n=n;
+    for(i=0;i<n;i++) snprintf(l->items[i],UI_ITEM_LEN,"%s",items[i]);}
+void ui_list_gesture(ui_list*l,gesture_kind k){
+    if(l->result!=UI_LIST_ACTIVE||!l->n)return;
+    switch(k){
+    case G_R1: l->cursor=(l->cursor+1)%l->n; break;
+    case G_L1: l->cursor=(l->cursor+l->n-1)%l->n; break;
+    case G_RHOLD: l->result=UI_LIST_PICKED; break;
+    case G_LHOLD: case G_BOTH1: l->result=UI_LIST_LEFT; break;
+    default: break; } }
+/* Span accumulation for code/combo totals. */
+typedef struct{uint32_t inst;uint64_t begin;int cls;char assoc[8];int open;int held;} span;
+static unsigned totals_impl(const babb_core*c,uint64_t eval,ui_total_row*rows,unsigned max,int combo){
+    span sp[64]; unsigned nsp=0,nr=0; size_t i;
+    memset(sp,0,sizeof sp); memset(rows,0,sizeof *rows*max);
+    for(i=0;i<c->n_marks;i++){const babb_mark*m=&c->marks[i];unsigned j;
+        if(m->stratum==BABB_PROJECTED)continue;
+        if(m->phase==BABB_BEGIN||m->phase==BABB_LAP){
+            if(m->phase==BABB_LAP)for(j=0;j<nsp;j++)if(sp[j].open&&sp[j].inst==m->instance){
+                /* close predecessor below via end handling */
+                sp[j].open=2;}
+            if(nsp<64){span*s=&sp[nsp++];s->inst=m->phase==BABB_LAP?m->instance2:m->instance;
+                s->begin=m->tick_occ;s->cls=m->cls;s->open=1;
+                snprintf(s->assoc,sizeof s->assoc,"%s",m->assoc);}
+            if(m->phase==BABB_LAP)for(j=0;j<nsp;j++)if(sp[j].open==2){
+                sp[j].open=0; /* duration added at end pass marker */
+                /* store end in begin2 via held flag reuse: use rows add now */
+                {char key[20];uint64_t d=m->tick_occ>sp[j].begin?m->tick_occ-sp[j].begin:0;unsigned r;
+                 if(combo)snprintf(key,sizeof key,"%s %s",sp[j].assoc[0]?sp[j].assoc:"NO CODE",babb_class_name(sp[j].cls));
+                 else snprintf(key,sizeof key,"%s",sp[j].assoc[0]?sp[j].assoc:"NO CODE");
+                 for(r=0;r<nr;r++)if(!strcmp(rows[r].key,key))break;
+                 if(r==nr&&nr<max){snprintf(rows[nr].key,20,"%s",key);nr++;}
+                 if(r<max)rows[r].ms+=d;}}
+        } else if(m->phase==BABB_FACET){
+            for(j=0;j<nsp;j++)if(sp[j].open==1&&m->assoc[0])
+                snprintf(sp[j].assoc,sizeof sp[j].assoc,"%s",m->assoc);
+        } else if(m->phase==BABB_SUSPEND){
+            for(j=0;j<nsp;j++)if(sp[j].open==1&&sp[j].inst==m->instance)sp[j].held=1;
+        } else if(m->phase==BABB_RESUME){
+            for(j=0;j<nsp;j++)if(sp[j].open==1&&sp[j].inst==m->instance)sp[j].held=0;
+        } else if(m->phase==BABB_END||m->phase==BABB_DISPOSITION){
+            for(j=0;j<nsp;j++)if(sp[j].open==1&&sp[j].inst==m->instance){
+                char key[20];uint64_t d=m->tick_occ>sp[j].begin?m->tick_occ-sp[j].begin:0;unsigned r;
+                sp[j].open=0;
+                if(combo)snprintf(key,sizeof key,"%s %s",sp[j].assoc[0]?sp[j].assoc:"NO CODE",babb_class_name(sp[j].cls));
+                else snprintf(key,sizeof key,"%s",sp[j].assoc[0]?sp[j].assoc:"NO CODE");
+                for(r=0;r<nr;r++)if(!strcmp(rows[r].key,key))break;
+                if(r==nr&&nr<max){snprintf(rows[nr].key,20,"%s",key);nr++;}
+                if(r<max)rows[r].ms+=d;}
+        } }
+    {unsigned j;for(j=0;j<nsp;j++)if(sp[j].open==1&&!sp[j].held){
+        char key[20];uint64_t d=eval>sp[j].begin?eval-sp[j].begin:0;unsigned r;
+        if(combo)snprintf(key,sizeof key,"%s %s",sp[j].assoc[0]?sp[j].assoc:"NO CODE",babb_class_name(sp[j].cls));
+        else snprintf(key,sizeof key,"%s",sp[j].assoc[0]?sp[j].assoc:"NO CODE");
+        for(r=0;r<nr;r++)if(!strcmp(rows[r].key,key))break;
+        if(r==nr&&nr<max){snprintf(rows[nr].key,20,"%s",key);nr++;}
+        if(r<max)rows[r].ms+=d;}}
+    return nr;}
+unsigned ui_totals_by_code(const babb_core*c,uint64_t e,ui_total_row*r,unsigned m){return totals_impl(c,e,r,m,0);}
+unsigned ui_totals_combo(const babb_core*c,uint64_t e,ui_total_row*r,unsigned m){return totals_impl(c,e,r,m,1);}
+unsigned ui_code_list(const babb_core*c,const char*const*codes,unsigned nc,
+                      char items[][UI_ITEM_LEN],unsigned max){
+    unsigned n=0; size_t i;
+    if(max<2)return 0;
+    snprintf(items[n++],UI_ITEM_LEN,"-- none --");
+    /* recent first from marks, newest assoc first, dedup */
+    for(i=c->n_marks;i-- >0 && n<max-1;){const char*a=c->marks[i].assoc;unsigned j;int seen=0;
+        if(!a[0])continue;
+        for(j=0;j<n;j++)if(!strcmp(items[j],a))seen=1;
+        if(!seen)snprintf(items[n++],UI_ITEM_LEN,"%s",a);}
+    {unsigned k;for(k=0;k<nc&&n<max-1;k++){unsigned j;int seen=0;
+        for(j=0;j<n;j++)if(!strcmp(items[j],codes[k]))seen=1;
+        if(!seen)snprintf(items[n++],UI_ITEM_LEN,"%s",codes[k]);}}
+    if(n<max)snprintf(items[n++],UI_ITEM_LEN,"new...");
+    return n;}
+static uint16_t fam_color(ui_face f){
+    if(f<=7||f==10||f==11)return 0x07FF;      /* teal launch */
+    if(f==8||f==9)return 0x39FF;              /* indigo sleep */
+    if(f<=14)return 0x07E0;                   /* green home/menu */
+    if(f<=17)return 0xFD20;                   /* amber punch/held */
+    if(f<=21)return 0x001F;                   /* blue rest */
+    if(f<=24)return 0xF81F;                   /* pink tag/code */
+    if(f<=32)return 0x87E0;                   /* lime totals */
+    if(f<=39)return 0x07FF;                   /* cyan nearby */
+    if(f<=43)return 0xFC00;                   /* orange lock/clock */
+    return 0xF800;}                           /* red fault */
+static ui_icon fam_icon(ui_face f){
+    if(f<=2)return UI_ICON_MARK;
+    if(f<=5)return UI_ICON_LOG;
+    if(f==6)return UI_ICON_POWER;
+    if(f==7)return UI_ICON_HOME;
+    if(f<=9)return UI_ICON_MOON;
+    if(f==10)return UI_ICON_ARCHIVE;
+    if(f==11)return UI_ICON_UPDATE;
+    if(f<=13)return UI_ICON_HOME;
+    if(f==14)return UI_ICON_MENU;
+    if(f==15)return UI_ICON_PUNCH;
+    if(f==16)return UI_ICON_LAP;
+    if(f==17)return UI_ICON_HELD;
+    if(f<=21)return UI_ICON_REST;
+    if(f==22)return UI_ICON_CODE;
+    if(f==23)return UI_ICON_TAG;
+    if(f==24)return UI_ICON_CODE;
+    if(f<=32)return UI_ICON_TOTALS;
+    if(f<=39)return UI_ICON_NEARBY;
+    if(f<=42)return UI_ICON_LOCK;
+    if(f==43)return UI_ICON_CLOCK;
+    return UI_ICON_FAULT;}
+static void L(ui_model*o,int i,const char*s){snprintf(o->lines[i],32,"%s",s);}
+static void Lf(ui_model*o,int i,const char*fmt,const char*a){
+    snprintf(o->lines[i],32,fmt,a);}
+void ui_build(ui_face face,const babb_core*c,const ui_context*ctx,
+              const ui_list*list,ui_model*out){
+    babb_totals t; char b1[24],b2[24];
+    memset(out,0,sizeof *out); out->face=face;
+    out->icon=fam_icon(face); out->color565=fam_color(face);
+    out->bonjour_stub=(face>=33&&face<=39);
+    snprintf(out->state,sizeof out->state,"%s",ui_face_name(face));
+    snprintf(out->now,sizeof out->now,"NOW %s",
+        ctx->anchored&&ctx->time_str?ctx->time_str:"--:--");
+    snprintf(out->selected,sizeof out->selected,"SELECTED %s",
+        ctx->selected_cls>=0?babb_class_name(ctx->selected_cls):"--");
+    snprintf(out->title,sizeof out->title,"%s",ui_face_name(face));
+    snprintf(out->hint,sizeof out->hint,"R next  L back  R-hold pick");
+    if(c)babb_fold(c,ctx->eval_tick,&t); else memset(&t,0,sizeof t);
+    if(list){out->list=*list;out->has_list=1;}
+    switch(face){
+    case UI_FACE_START_HOLD: L(out,0,"BABB");L(out,1,"hold both to start");
+        snprintf(out->hint,36,"both-hold");break;
+    case UI_FACE_START_AUTO: L(out,0,"BABB");break;
+    case UI_FACE_LAUNCH_NO_LOG: L(out,0,"LOG NONE");L(out,1,"can't record yet");
+        L(out,2,"make a log to start");break;
+    case UI_FACE_MAKE_LOG: L(out,0,"plug in");L(out,1,"hold both, person here");
+        L(out,2,"clock set by USB");L(out,3,"names not needed");break;
+    case UI_FACE_LOG_MADE: L(out,0,"LOG OK");L(out,1,"ready to punch");break;
+    case UI_FACE_POWER_BACK: L(out,0,"LOG CHECKED");
+        Lf(out,1,"LAST PUNCH %s",ctx->last_punch?ctx->last_punch:"--");
+        L(out,2,"left running: HELD");L(out,3,"WAITING ON YOU");
+        L(out,4,"TIME OFF UNKNOWN");break;
+    case UI_FACE_WAKE: L(out,0,"clock still set");L(out,1,"work kept counting");break;
+    case UI_FACE_SLEEP_IDLE:
+        snprintf(out->big,24,"%s",ctx->anchored&&ctx->time_str?ctx->time_str:"--:--");
+        L(out,0,ctx->date_str?ctx->date_str:"");break;
+    case UI_FACE_SLEEP_RUNNING:
+        ui_fmt_dur(t.run_ms,out->big,sizeof out->big);
+        Lf(out,0,"%s %s",ctx->selected_cls>=0?babb_class_name(ctx->selected_cls):"WORK");
+        /* second token appended below */
+        if(ctx->selected_code){char tmp[32];snprintf(tmp,32,"%.18s %.10s",out->lines[0],ctx->selected_code);L(out,0,tmp);}
+        L(out,1,ctx->date_str?ctx->date_str:"");break;
+    case UI_FACE_ARCHIVED: L(out,0,"export done");L(out,1,"room made");
+        snprintf(out->lines[2],32,"PUNCH # %u",ctx->punch_no);break;
+    case UI_FACE_UPDATED: L(out,0,"new software");L(out,1,"log checked first");
+        L(out,2,"count and settings kept");break;
+    case UI_FACE_HOME_NO_CLOCK: L(out,0,"CLOCK NOT SET");
+        L(out,1,"plug in: babb-sync anchor");goto home_common;
+    case UI_FACE_HOME_TODAY: L(out,0,"[ TODAY ]");
+      home_common:
+        snprintf(out->lines[2],32,"RUNNING x%u HELD x%u",t.open_instances,t.suspended_instances);
+        snprintf(out->lines[3],32,"PUNCH # %u",ctx->punch_no);
+        Lf(out,4,"LAST PUNCH %s",ctx->last_punch?ctx->last_punch:"--");
+        L(out,5,"LOG OK");break;
+    case UI_FACE_MENU: if(!out->has_list){static const char*mi[]=
+        {"TOTALS","PICK CODE","NEARBY","CLOSE DAY","HOW CODES READ"};
+        ui_list_init(&out->list,mi,5);out->has_list=1;}break;
+    case UI_FACE_COUNTING: case UI_FACE_LAP:
+        ui_fmt_dur(t.run_ms,out->big,sizeof out->big);
+        snprintf(out->lines[0],32,"RUNNING x%u HELD x%u",t.open_instances,t.suspended_instances);
+        Lf(out,1,"CODE %s",ctx->selected_code?ctx->selected_code:"NO CODE");
+        snprintf(out->lines[2],32,"PUNCH # %u",ctx->punch_no);
+        if(face==UI_FACE_LAP)L(out,3,"lap: end + begin, one mark");
+        break;
+    case UI_FACE_HELD: L(out,0,"HELD");L(out,1,"WAITING ON YOU");
+        snprintf(out->lines[2],32,"HELD x%u",t.suspended_instances);
+        L(out,3,"R: resume");break;
+    case UI_FACE_REST_OR_BREAK: L(out,0,"L = REST");L(out,1,"R = BREAK");
+        snprintf(out->hint,36,"L rest  R break  both leave");break;
+    case UI_FACE_REST: case UI_FACE_BREAK: case UI_FACE_BREAK_OVER:{
+        uint64_t set=(uint64_t)ctx->rest_set_min*60000;
+        ui_fmt_dur(ctx->rest_elapsed_ms,out->big,sizeof out->big);
+        if(set){fmt_min(set,b1,sizeof b1);snprintf(out->lines[0],32,"SET FOR %s",b1);
+            if(ctx->rest_elapsed_ms<set){ui_fmt_dur(set-ctx->rest_elapsed_ms,b1,sizeof b1);
+                snprintf(out->lines[1],32,"LEFT %s",b1);L(out,2,"OVER --");}
+            else{ui_fmt_dur(ctx->rest_elapsed_ms-set,b1,sizeof b1);
+                L(out,1,"LEFT 0:00:00");snprintf(out->lines[2],32,"OVER +%s",b1);}}
+        else{L(out,0,"SET FOR --");L(out,1,"LEFT --");L(out,2,"OVER --");}
+        break;}
+    case UI_FACE_PICK_CODE: L(out,0,"letter = company");
+        L(out,1,"number = work");break;
+    case UI_FACE_TAG_WAITING:
+        Lf(out,0,"TAG %s ?",ctx->selected_code?ctx->selected_code:"--");
+        ui_fmt_dur(ctx->tag_wait_left_ms,b1,sizeof b1);
+        snprintf(out->lines[1],32,"WAITING %.12s LEFT",b1);
+        L(out,2,"R-hold tags  L-hold drops");break;
+    case UI_FACE_CODES_READ: L(out,0,"G-07");L(out,1,"G = company / outfit");
+        L(out,2,"07 = work for customer");L(out,3,"no picker needed");break;
+    case UI_FACE_TOTALS_TODAY: case UI_FACE_MASTER_ALL:
+    case UI_FACE_MASTER_WEEK: case UI_FACE_MASTER_MONTH:{
+        int i; const char*win=face==UI_FACE_TOTALS_TODAY?"TODAY":
+            face==UI_FACE_MASTER_WEEK?"THIS WEEK":
+            face==UI_FACE_MASTER_MONTH?"THIS MONTH":"ALL TIME";
+        L(out,0,win);
+        for(i=0;i<6;i++){fmt_min(t.by_class_ms[i],b1,sizeof b1);
+            snprintf(out->lines[1+i>6?6:1+i],32,"%s %s",babb_class_name(i),b1);}
+        fmt_min(t.work_incl_related_ms,b2,sizeof b2);
+        /* WORK+REL replaces last line note in hint */
+        snprintf(out->hint,36,"WORK+REL %.10s held not work",b2);
+        if(face!=UI_FACE_TOTALS_TODAY&&face!=UI_FACE_MASTER_ALL)
+            L(out,6,"unanchored spans labelled");
+        break;}
+    case UI_FACE_TOTALS_CODE: case UI_FACE_TOTALS_TAG:
+    case UI_FACE_TOTALS_COMBO:{
+        ui_total_row rows[UI_LINES]; unsigned nr,i;
+        nr=face==UI_FACE_TOTALS_COMBO?ui_totals_combo(c,ctx->eval_tick,rows,UI_LINES)
+                                     :ui_totals_by_code(c,ctx->eval_tick,rows,UI_LINES);
+        if(!nr)L(out,0,"NO CODE 0m");
+        for(i=0;i<nr&&i<UI_LINES;i++){fmt_min(rows[i].ms,b1,sizeof b1);
+            snprintf(out->lines[i],32,"%.18s %.10s",rows[i].key,b1);}
+        snprintf(out->hint,36,"fold as recorded; held separate");
+        break;}
+    case UI_FACE_MASTER_PICK: if(!out->has_list){static const char*mi[]=
+        {"TODAY","THIS WEEK","THIS MONTH","ALL TIME"};
+        ui_list_init(&out->list,mi,4);out->has_list=1;}
+        L(out,0,"SINCE LOG MADE");break;
+    case UI_FACE_NEARBY_LOOKING: L(out,0,"looking...");L(out,1,"looking shares nothing");
+        L(out,2,"(view only: no radio yet)");break;
+    case UI_FACE_NEARBY_LIST: if(!out->has_list){static const char*mi[]=
+        {"BB-12 bench","G-07 yard"};ui_list_init(&out->list,mi,2);out->has_list=1;}
+        L(out,0,"(view only stub)");break;
+    case UI_FACE_NEARBY_ONE: L(out,0,"BB-12 bench");L(out,1,"offers: clock set, log look");
+        L(out,2,"(view only stub)");break;
+    case UI_FACE_NEARBY_ASK: L(out,0,"ask hello?");L(out,1,"say what for");
+        L(out,2,"nothing sent till granted");break;
+    case UI_FACE_NEARBY_WAITING: L(out,0,"waiting for answer");
+        L(out,1,"silence is not a yes");break;
+    case UI_FACE_NEARBY_ASKED: L(out,0,"hello asked of you");
+        L(out,1,"scope: today only");L(out,2,"R-hold grant  L-hold deny");break;
+    case UI_FACE_NEARBY_GRANTED: L(out,0,"granted: today only");
+        L(out,1,"does the granted thing, ends");break;
+    case UI_FACE_CLOSE_DAY:
+        fmt_min(t.work_incl_related_ms,b1,sizeof b1);
+        snprintf(out->lines[0],32,"WORK+REL %.18s",b1);
+        snprintf(out->lines[1],32,"HELD x%u not decided",t.suspended_instances);
+        L(out,2,"R-hold close  L-hold leave");break;
+    case UI_FACE_DAY_CLOSED: L(out,0,"day closed");L(out,1,"sealed for export");
+        L(out,2,"both-hold: report / reopen");break;
+    case UI_FACE_REOPEN_DAY: L(out,0,"REPORT ONLY: look, no punches");
+        L(out,1,"REOPEN: new punches reported");break;
+    case UI_FACE_CLOCK_SET: L(out,0,"CLOCK SET");
+        Lf(out,1,"NOW %s",ctx->time_str?ctx->time_str:"--:--");break;
+    case UI_FACE_NO_LOG: L(out,0,"CAN'T RECORD");L(out,1,"NO LOG");
+        L(out,2,"no RAM-only punches");break;
+    case UI_FACE_LOG_FULL: L(out,0,"CAN'T RECORD");L(out,1,"LOG FULL");
+        L(out,2,"export / archive first");break;
+    default: break;
+    }
+}
